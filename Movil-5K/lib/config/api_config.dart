@@ -37,9 +37,17 @@ class ApiConfig {
 
   // ============================================================================
   // URL BASE - NO MODIFICAR (se calcula automáticamente)
+  // Permite override opcional en build: --dart-define=API_BASE_URL=https://...
   // ============================================================================
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   
   static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl.endsWith('/')
+          ? _envBaseUrl.substring(0, _envBaseUrl.length - 1)
+          : _envBaseUrl;
+    }
+
     if (kIsWeb) {
       return _webUrl;
     }
@@ -85,17 +93,15 @@ class ApiConfig {
     // Uri.encodeComponent() codifica el token correctamente para URLs
     final encodedToken = Uri.encodeComponent(cleanToken);
 
-    // Debug: verificar si el token tenía caracteres inválidos
+    // Debug: verificar si el token tenía caracteres inválidos (sin exponer el token)
     if (token != cleanToken) {
       debugPrint('⚠️ Token contenía caracteres inválidos!');
       debugPrint('   Original length: ${token.length}');
       debugPrint('   Clean length: ${cleanToken.length}');
-      debugPrint('   Token original: "$token"');
-      debugPrint('   Token limpio: "$cleanToken"');
     }
 
     final url = '$wsBaseUrl/ws/juez/$juezId/?token=$encodedToken';
-    debugPrint('🔗 URL WebSocket generada: $url');
+    debugPrint('🔗 URL WebSocket generada: $wsBaseUrl/ws/juez/$juezId/?token=<redacted>');
     return url;
   }
 

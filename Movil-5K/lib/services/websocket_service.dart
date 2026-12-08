@@ -123,22 +123,21 @@ class WebSocketService {
   /// Está conectado
   bool get isConnected => _state == WebSocketState.connected;
 
-  /// Construir URI correctamente
+  /// Construir URI correctamente (soporta ws:// y wss://)
   Uri _buildWebSocketUri() {
     // Limpiar token (ya está limpio desde el constructor, pero por seguridad)
     final cleanToken = _accessToken.trim().replaceAll(RegExp(r'[#\n\r\t\s]'), '');
-    
-    // Construir URI usando el constructor Uri() para evitar problemas
-    final wsBaseUrl = ApiConfig.wsBaseUrl.replaceFirst('ws://', '');
-    final parts = wsBaseUrl.split(':');
-    final host = parts[0];
-    final port = parts.length > 1 ? int.parse(parts[1]) : 8000;
-    
+    final baseUri = Uri.parse(ApiConfig.baseUrl);
+    final wsScheme = baseUri.scheme == 'https' ? 'wss' : 'ws';
+    final basePath = baseUri.path.endsWith('/')
+        ? baseUri.path.substring(0, baseUri.path.length - 1)
+        : baseUri.path;
+
     return Uri(
-      scheme: 'ws',
-      host: host,
-      port: port,
-      path: '/ws/juez/$_juezId/',
+      scheme: wsScheme,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: '$basePath/ws/juez/$_juezId/',
       queryParameters: {
         'token': cleanToken,
       },
@@ -157,6 +156,7 @@ class WebSocketService {
 
       // Construir URI correctamente
       final uri = _buildWebSocketUri();
+      final redactedUri = uri.replace(queryParameters: {'token': '<redacted>'});
       
       print('═══════════════════════════════════════');
       print('🔌 CONECTANDO WEBSOCKET');
@@ -165,14 +165,13 @@ class WebSocketService {
       print('Host: ${uri.host}');
       print('Port: ${uri.port}');
       print('Path: ${uri.path}');
-      print('Query: ${uri.query}');
       print('Fragment: "${uri.fragment}" (debe estar vacío)');
-      print('URI completo: $uri');
+      print('URI: $redactedUri');
       print('═══════════════════════════════════════');
       
       // Verificaciones de seguridad
-      if (uri.scheme != 'ws') {
-        throw Exception('❌ Scheme incorrecto: ${uri.scheme} (debe ser ws)');
+      if (uri.scheme != 'ws' && uri.scheme != 'wss') {
+        throw Exception('❌ Scheme incorrecto: ${uri.scheme} (debe ser ws o wss)');
       }
       
       if (uri.fragment.isNotEmpty) {
