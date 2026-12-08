@@ -1,296 +1,212 @@
-# Server5K - Sistema de Competencias 5K
+# 🏃 RASC-UNL — Registro Atlético de Salida por Carrera
 
-Sistema backend para gestión de competencias 5K con registro de tiempos en tiempo real.
-
-## Arquitectura
-
--   **Django 6.0** + Django REST Framework (API REST)
--   **Django Channels** + Daphne (WebSocket para tiempo real)
--   **PostgreSQL 16** (Base de datos)
--   **Redis 7** (Channel layer para WebSocket)
--   **WhiteNoise** (Archivos estáticos)
+**Sistema de cronometraje digital para carreras 5K de la Universidad Nacional de Loja**
 
 ---
 
-## Despliegue con Docker Compose
+## 📋 Descripción del Proyecto
 
-El proyecto se despliega con **3 contenedores**:
+RASC-UNL (Registro Atlético de Salida por Carrera - Universidad Nacional de Loja) es un sistema completo de cronometraje digital diseñado para gestionar competencias atléticas de 5 kilómetros. El sistema reemplaza el cronometraje manual con una solución tecnológica que permite a jueces registrar tiempos desde dispositivos móviles, sincronizarlos con un servidor central y visualizar resultados en tiempo real desde una interfaz web pública.
 
-| Contenedor          | Imagen             | Puerto | Descripción                  |
-| ------------------- | ------------------ | ------ | ---------------------------- |
-| `server5k-web`      | Build local        | 8000   | Django + Daphne (ASGI)       |
-| `server5k-postgres` | postgres:16-alpine | 5432   | Base de datos PostgreSQL     |
-| `server5k-redis`    | redis:7-alpine     | 6379   | Channel layer para WebSocket |
+El sistema fue desarrollado para el evento deportivo institucional **"Actívate UNL"** organizado por la Universidad Nacional de Loja, en el cual participan equipos de estudiantes e interfacultades.
 
-### Requisitos
+---
 
--   **Docker** 20.10+
--   **Docker Compose** 2.0+
+## 🎯 Alcance del Sistema
 
-### 1. Configurar Variables de Entorno
+### Funcionalidades Principales
 
-```bash
-# Copiar el archivo de ejemplo
-cp .env.docker.example .env
+| Funcionalidad | Descripción |
+|---|---|
+| **Gestión de Competencias** | Crear, programar, iniciar y detener competencias 5K desde el panel administrativo |
+| **Registro de Jueces** | Administración de jueces con credenciales seguras (contraseñas hasheadas) |
+| **Asignación de Equipos** | Asignar equipos a jueces y competencias con dorsales únicos |
+| **Cronometraje Móvil** | App Android para que cada juez registre los 15 tiempos de su equipo asignado |
+| **Sincronización HTTP** | Envío atómico de los 15 registros por HTTP POST con idempotencia UUID |
+| **WebSocket en Tiempo Real** | Notificaciones instantáneas de inicio/fin de competencia y actualizaciones de registros |
+| **Resultados en Vivo** | Interfaz web pública con tabla de posiciones actualizada en tiempo real |
+| **Panel Administrativo** | Django Admin personalizado con botones de acción, cronómetro inline y gestión completa |
+| **Base de Datos Local** | SQLite en el móvil para resiliencia offline (offline-first) |
+| **Categorías** | Soporte para categorías: Estudiantes por Equipos e Interfacultades por Equipos |
 
-# Editar con tus valores
-nano .env  # o usa tu editor preferido
+### Actores del Sistema
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    ADMINISTRADOR                         │
+│  • Crea competencias, jueces y equipos                  │
+│  • Inicia/detiene competencias desde Django Admin        │
+│  • Visualiza todos los registros y resultados            │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+                ┌───────▼───────┐
+                │  SERVIDOR     │
+                │  (Server-5K)  │
+                └───┬───────┬───┘
+                    │       │
+        ┌───────────▼┐  ┌──▼────────────┐
+        │ JUECES (N) │  │ PÚBLICO       │
+        │ App Móvil  │  │ Interfaz Web  │
+        │ (Movil-5K) │  │ (Resultados)  │
+        └────────────┘  └───────────────┘
 ```
 
-**Variables importantes a configurar:**
+- **Administrador**: Gestiona todo desde Django Admin (competencias, jueces, equipos, resultados)
+- **Jueces**: Usan la app móvil para cronometrar los 15 participantes de sus equipos asignados
+- **Público**: Visualiza resultados en tiempo real desde cualquier navegador web
 
-```env
-# Genera una clave segura para producción:
-# python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-SECRET_KEY=tu_clave_secreta_de_50_caracteres
+---
 
-# En producción, cambia a False
-DEBUG=False
+## 🏗️ Arquitectura General del Sistema
 
-# Dominios/IPs permitidos (separados por coma)
-ALLOWED_HOSTS=midominio.com,192.168.1.100
+### Diagrama de Comunicación
 
-# Password seguro para PostgreSQL
-POSTGRES_PASSWORD=tu_password_super_seguro
+```
+┌──────────────────┐     HTTP POST (Registros)     ┌──────────────────────┐
+│                  │ ──────────────────────────────▶│                      │
+│   APP MÓVIL      │     HTTP GET (Login, Equipos)  │    SERVIDOR          │
+│   (Flutter)      │ ──────────────────────────────▶│    (Django + DRF)    │
+│                  │                                │                      │
+│   • Cronómetro   │◀────── WebSocket ─────────────▶│  • API REST          │
+│   • SQLite local │    (Notificaciones RT)          │  • WebSocket         │
+│   • Offline-first│                                │  • Django Admin       │
+└──────────────────┘                                │  • Interfaz Web       │
+                                                    └──────────┬───────────┘
+                                                               │
+                                                    ┌──────────▼───────────┐
+                                                    │  INFRAESTRUCTURA     │
+                                                    │  • PostgreSQL 16     │
+                                                    │  • Redis 7           │
+                                                    │  • Daphne (ASGI)     │
+                                                    │  • Docker Compose    │
+                                                    └──────────────────────┘
 ```
 
-### 2. Iniciar los Contenedores
+### Stack Tecnológico
 
-```bash
-# Construir y levantar todos los servicios
-docker compose up -d --build
+| Componente | Tecnología | Versión |
+|---|---|---|
+| **App Móvil** | Flutter / Dart | SDK ^3.8.1 |
+| **Backend** | Django + Django REST Framework | 6.0 / 3.16.1 |
+| **Servidor ASGI** | Daphne (Twisted) | 4.2.1 |
+| **WebSocket** | Django Channels + Channels Redis | 4.3.2 / 4.3.0 |
+| **Base de Datos** | PostgreSQL (prod) / SQLite (dev) | 16 |
+| **Cache/Pub-Sub** | Redis | 7 |
+| **Autenticación** | JWT (SimpleJWT) | 5.5.1 |
+| **Documentación API** | drf-spectacular (Swagger/ReDoc) | 0.29.0 |
+| **Contenedores** | Docker + Docker Compose | - |
+| **Archivos Estáticos** | WhiteNoise | 6.11.0 |
 
-# Ver logs en tiempo real
-docker compose logs -f
+---
 
-# Ver logs de un servicio específico
-docker compose logs -f web
+## 🔄 Flujo de Operación
+
+### 1. Configuración Previa (Administrador)
+1. Crear una **Competencia** con nombre y fecha/hora
+2. Crear los **Jueces** con credenciales de acceso
+3. Crear los **Equipos** con dorsal, nombre y categoría
+4. Asignar cada equipo a un juez y a la competencia
+
+### 2. Día de la Competencia
+1. Los jueces inician sesión en la app móvil con sus credenciales
+2. La app se conecta por WebSocket y queda en espera
+3. El administrador **inicia la competencia** desde Django Admin
+4. Los jueces reciben notificación de inicio vía WebSocket
+5. El cronómetro se activa automáticamente en la app de cada juez
+
+### 3. Registro de Tiempos
+1. Cada juez registra los tiempos de los 15 participantes de su equipo
+2. Los registros se guardan **primero en SQLite local** (resiliencia)
+3. Al completar los 15 registros, se envían por **HTTP POST** al servidor
+4. El servidor valida, guarda atómicamente y notifica por WebSocket
+
+### 4. Resultados
+1. La interfaz web pública se actualiza en tiempo real vía WebSocket
+2. Se muestra tabla de posiciones con tiempo total por equipo
+3. Equipos con participantes ausentes (tiempo = 0) se marcan como descalificados
+4. Filtros por categoría disponibles
+
+---
+
+## 📁 Estructura del Repositorio
+
+```
+RASC-UNL/
+├── Movil-5K/          # Aplicación móvil Flutter (Android)
+│   ├── lib/           # Código fuente Dart
+│   ├── android/       # Configuración nativa Android
+│   ├── assets/        # Recursos (imágenes, datos)
+│   ├── pubspec.yaml   # Dependencias Flutter
+│   └── README.md      # Documentación de la app móvil
+│
+├── Server-5K/         # Servidor backend Django
+│   ├── app/           # Aplicación Django principal
+│   ├── server/        # Configuración del proyecto Django
+│   ├── templates/     # Templates HTML
+│   ├── static/        # Archivos estáticos
+│   ├── Dockerfile     # Imagen Docker
+│   ├── docker-compose.yml
+│   └── README.md      # Documentación del servidor
+│
+└── README.md          # Este archivo (documentación general)
 ```
 
-### 3. Crear Superusuario (Primera vez)
+---
+
+## 🔐 Seguridad
+
+- **Autenticación JWT**: Tokens de acceso (60 min) y refresh (7 días) con claims personalizados (`juez_id`)
+- **Modelo Juez independiente**: Los jueces NO son usuarios de Django; tienen su propio modelo con contraseñas hasheadas
+- **Validación WebSocket**: Token JWT en query string, verificación de identidad y pertenencia a competencia activa
+- **Idempotencia**: Registros con UUID como clave primaria + `bulk_create(ignore_conflicts=True)` para evitar duplicados
+- **Transacciones atómicas**: `SELECT ... FOR UPDATE` + `transaction.atomic()` para integridad de datos
+- **CORS configurado**: Orígenes permitidos por variable de entorno
+- **HTTPS opcional**: Configuración HSTS, cookies seguras y SSL redirect habilitables
+
+---
+
+## 🌐 Despliegue
+
+El sistema se despliega con **Docker Compose** con tres servicios:
+
+| Servicio | Contenedor | Puerto |
+|---|---|---|
+| **PostgreSQL 16** | `server5k-postgres` | 5432 |
+| **Redis 7** | `server5k-redis` | 6379 |
+| **Django + Daphne** | `server5k-web` | 8000 |
 
 ```bash
+# 1. Configurar variables de entorno
+cp .env.example .env
+# Editar .env con valores reales
+
+# 2. Levantar servicios
+docker compose up -d
+
+# 3. Crear superusuario (primera vez)
 docker compose exec web python manage.py createsuperuser
 ```
 
-### 4. Crear Competencia, Jueces y Equipos
+---
 
-El comando `populate_data` crea los datos iniciales necesarios para la competencia:
+## 📖 Documentación Detallada
 
-```bash
-# DESARROLLO: Crea 50 jueces con contraseñas simples (juez1123, juez2123, etc.)
-docker compose exec web python manage.py populate_data
-
-# PRODUCCIÓN: Crea jueces con contraseñas seguras aleatorias
-docker compose exec web python manage.py populate_data --production
-
-# Personalizado: 20 jueces con nombre de competencia específico
-docker compose exec web python manage.py populate_data --production --jueces 20 --competencia "5K UNL 2025"
-
-# Limpiar y recrear todo (¡CUIDADO! Elimina datos existentes)
-docker compose exec web python manage.py populate_data --clear --production --jueces 30
-```
-
-**Opciones disponibles:**
-
-| Opción                   | Descripción                                                             |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `--production`           | Genera contraseñas seguras aleatorias (12 caracteres)                   |
-| `--jueces N`             | Número de jueces/equipos a crear (default: 50, máx: 100)                |
-| `--competencia "NOMBRE"` | Nombre personalizado para la competencia                                |
-| `--password BASE`        | Contraseña base en desarrollo (ej: `--password pass` → pass1, pass2...) |
-| `--clear`                | Elimina todos los datos antes de crear nuevos                           |
-
-**IMPORTANTE**: El comando genera un archivo `credenciales_jueces.txt` con todas las contraseñas.
-
-```bash
-# Ver las credenciales generadas
-docker compose exec web cat credenciales_jueces.txt
-
-# Copiar el archivo a tu máquina local
-docker cp server5k-web:/app/credenciales_jueces.txt ./credenciales_jueces.txt
-```
-
-### 5. Verificar que todo funciona
-
--   **API REST**: http://localhost:8000/api/
--   **Admin Django**: http://localhost:8000/admin/
--   **Documentación API**: http://localhost:8000/api/docs/
--   **Health Check**: http://localhost:8000/api/health/
+- 📱 [**README de la App Móvil (Movil-5K)**](./Movil-5K/README.md) — Arquitectura, pantallas, servicios y flujo de la aplicación Flutter
+- 🖥️ [**README del Servidor (Server-5K)**](./Server-5K/README.md) — API REST, WebSocket, modelos, servicios y despliegue del backend Django
 
 ---
 
-## Comandos Útiles
+## 👥 Contexto Institucional
 
-```bash
-# Detener todos los contenedores
-docker compose down
-
-# Detener y eliminar volúmenes (¡BORRA DATOS!)
-docker compose down -v
-
-# Reiniciar un servicio específico
-docker compose restart web
-
-# Ejecutar migraciones manualmente
-docker compose exec web python manage.py migrate
-
-# Acceder al shell de Django
-docker compose exec web python manage.py shell
-
-# Ver estado de los contenedores
-docker compose ps
-
-# Reconstruir solo la imagen web
-docker compose build web
-```
+- **Institución**: Universidad Nacional de Loja (UNL)
+- **Evento**: Actívate UNL — Carrera 5K
+- **Modalidad**: Competencia por equipos (15 integrantes por equipo)
+- **Categorías**: Estudiantes por Equipos / Interfacultades por Equipos
+- **Zona horaria**: America/Guayaquil (UTC-5)
+- **Idioma**: Español (Ecuador)
 
 ---
 
-## Estructura de Volúmenes
+## 📄 Licencia
 
-| Volumen              | Contenido             |
-| -------------------- | --------------------- |
-| `server5k_pgdata`    | Datos de PostgreSQL   |
-| `server5k_redisdata` | Datos de Redis        |
-| `server5k_static`    | Archivos estáticos    |
-| `server5k_media`     | Archivos subidos      |
-| `server5k_logs`      | Logs de la aplicación |
-
----
-
-## API Endpoints Principales
-
-### Autenticación
-
--   `POST /api/login/` - Login de juez
--   `POST /api/logout/` - Logout
--   `POST /api/token/refresh/` - Refrescar token JWT
--   `GET /api/me/` - Información del juez autenticado
-
-### Competencias
-
--   `GET /api/competencias/` - Listar competencias
--   `GET /api/competencias/{id}/` - Detalle de competencia
-
-### Equipos
-
--   `GET /api/equipos/` - Listar equipos del juez
--   `GET /api/equipos/{id}/` - Detalle de equipo
-
-### Registros de Tiempo
-
--   `POST /api/equipos/{id}/registros/` - Registrar tiempo
--   `GET /api/equipos/{id}/registros/estado/` - Estado de registros
-
-### WebSocket
-
--   `ws://host:8000/ws/juez/{juez_id}/` - Conexión WebSocket para tiempo real
-
----
-
-## Producción con HTTPS (Nginx)
-
-Para producción con SSL, agrega Nginx como reverse proxy:
-
-```nginx
-server {
-    listen 80;
-    server_name midominio.com;
-    return 301 https://$server_name$request_uri;
-}
-
-server {
-    listen 443 ssl http2;
-    server_name midominio.com;
-
-    ssl_certificate /etc/letsencrypt/live/midominio.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/midominio.com/privkey.pem;
-
-    location /static/ {
-        alias /var/www/server5k/staticfiles/;
-    }
-
-    location /ws/ {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-**Nota**: Para habilitar redirección HTTPS en Django, agrega `ENABLE_HTTPS=True` en `.env`.
-
----
-
-## Desarrollo Local (sin Docker)
-
-Si prefieres desarrollar sin Docker:
-
-```bash
-# Instalar dependencias con uv
-uv sync
-
-# Activar entorno
-source .venv/bin/activate  # Linux/macOS
-.\.venv\Scripts\activate   # Windows
-
-# Iniciar PostgreSQL y Redis con Docker
-docker compose up -d postgres redis
-
-# Aplicar migraciones
-python manage.py migrate
-
-# Iniciar servidor de desarrollo
-daphne -b 127.0.0.1 -p 8000 server.asgi:application
-```
-
----
-
-## Troubleshooting
-
-### El contenedor web no inicia
-
-```bash
-# Ver logs detallados
-docker compose logs web
-
-# Verificar que postgres y redis estén healthy
-docker compose ps
-```
-
-### Error de conexión a la base de datos
-
-```bash
-# Verificar que postgres esté corriendo
-docker compose exec postgres pg_isready -U server5k
-
-# Reiniciar postgres
-docker compose restart postgres
-```
-
-### Problemas con migraciones
-
-```bash
-# Ejecutar migraciones manualmente
-docker compose exec web python manage.py migrate --noinput
-```
-
----
-
-## Licencia
-
-MIT License
+Proyecto desarrollado para uso interno de la Universidad Nacional de Loja.

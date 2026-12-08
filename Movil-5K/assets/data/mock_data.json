@@ -1,0 +1,100 @@
+{
+  "competencias": [
+    {
+      "id": 1,
+      "nombre": "5K UNL 2025 - Estudiantes",
+      "fecha_hora": "2025-11-11T11:37:00Z",
+      "categoria": "estudiantes",
+      "activa": true,
+      "en_curso": false,
+      "fecha_inicio": null,
+      "fecha_fin": null
+    },
+    {
+      "id": 2,
+      "nombre": "5K UNL 2025 - Interfacultades",
+      "fecha_hora": "2025-11-15T11:00:00Z",
+      "categoria": "interfacultades",
+      "activa": true,
+      "en_curso": false,
+      "fecha_inicio": null,
+      "fecha_fin": null
+    }
+  ],
+  "jueces": [
+    {
+      "id": 1,
+      "nombre": "Dr. Juan Pérez",
+      "competencia": 1,
+      "activo": true
+    },
+    {
+      "id": 2,
+      "nombre": "Dra. María García",
+      "competencia": 1,
+      "activo": true
+    },
+    {
+      "id": 3,
+      "nombre": "Ing. Carlos López",
+      "competencia": 2,
+      "activo": true
+    },
+    {
+      "id": 4,
+      "nombre": "Lic. Ana Rodríguez",
+      "competencia": 2,
+      "activo": true
+    }
+  ],
+  "equipos": [
+    {
+      "id": 1,
+      "nombre": "Equipo Medicina",
+      "dorsal": 101,
+      "juez_asignado": 1
+    },
+    {
+      "id": 2,
+      "nombre": "Equipo Ingeniería",
+      "dorsal": 102,
+      "juez_asignado": 1
+    },
+    {
+      "id": 3,
+      "nombre": "Equipo Derecho",
+      "dorsal": 103,
+      "juez_asignado": 2
+    },
+    {
+      "id": 4,
+      "nombre": "Equipo Economía",
+      "dorsal": 104,
+      "juez_asignado": 2
+    },
+    {
+      "id": 5,
+      "nombre": "Interfacultades Ciencias",
+      "dorsal": 201,
+      "juez_asignado": 3
+    },
+    {
+      "id": 6,
+      "nombre": "Interfacultades Salud",
+      "dorsal": 202,
+      "juez_asignado": 3
+    },
+    {
+      "id": 7,
+      "nombre": "Interfacultades Sociales",
+      "dorsal": 203,
+      "juez_asignado": 4
+    },
+    {
+      "id": 8,
+      "nombre": "Interfacultades Técnicas",
+      "dorsal": 204,
+      "juez_asignado": 4
+    }
+  ]
+}
