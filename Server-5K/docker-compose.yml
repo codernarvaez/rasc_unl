@@ -20,9 +20,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-server5k}
       POSTGRES_USER: ${POSTGRES_USER:-server5k}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-server5k_password}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Debes definir POSTGRES_PASSWORD en .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -39,8 +37,6 @@ services:
     image: redis:7-alpine
     container_name: server5k-redis
     restart: unless-stopped
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
     command: redis-server --appendonly yes
@@ -63,8 +59,12 @@ services:
     env_file:
       - .env
     environment:
+      SECRET_KEY: ${SECRET_KEY:?Debes definir SECRET_KEY en .env}
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Debes definir POSTGRES_PASSWORD en .env}
       REDIS_HOST: redis
+      REDIS_PORT: "6379"
     volumes:
       - static_volume:/app/staticfiles
       - media_volume:/app/mediafiles
@@ -75,13 +75,13 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/health/ > /dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
     ports:
-      - "8000:8000" 
+      - "${WEB_BIND_IP:-127.0.0.1}:${WEB_PORT:-8000}:8000"
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
