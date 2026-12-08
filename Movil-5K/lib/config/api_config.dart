@@ -14,7 +14,7 @@ class ApiConfig {
   ///   - 'https://api.midominio.com'
   ///   - 'http://server5k.example.com:8000'
   ///   - 'http://203.0.113.50:8000' (IP pública)
- static const String _productionUrl = 'http://10.10.180.10';
+ static const String _productionUrl = 'http://10.10.180.10:4860';
   
   /// URL del servidor en desarrollo (IP local de tu laptop)
   static const String _developmentUrl = 'http://192.168.0.108:80';
