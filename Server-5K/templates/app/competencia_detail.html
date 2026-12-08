@@ -1,245 +1,482 @@
-{% extends 'base.html' %}
-
-{% block title %}{{ competencia.name }} - Resultados{% endblock %}
-
-{% block content %}
-<!-- Breadcrumb -->
-<nav aria-label="breadcrumb" style="margin-bottom: 1.5rem;">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item">
-            <a href="{% url 'ui:competencia_list' %}">
-                <i class="bi-house"></i> Inicio
-            </a>
-        </li>
-        <li class="breadcrumb-item active">{{ competencia.name }}</li>
-    </ol>
-</nav>
-
-<!-- Header Compacto -->
-<div class="card competition-header mb-4">
-    <div class="card-body" style="padding: 1.25rem 1.5rem;">
-        <h2 style="display: flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem;">
-            <i class="bi-trophy-fill" style="color: var(--gold); font-size: 1.5rem;"></i>
-            {{ competencia.name }}
-            <span id="badge-en-vivo" {% if not en_curso %}style="display:none;"{% else %}style="font-size: 0.75rem; animation: pulse-subtle 2s ease-in-out infinite;"{% endif %} class="badge badge-success">
-                <i class="bi-broadcast"></i> EN VIVO
-            </span>
-        </h2>
-        
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
-            <div>
-                <div class="stats-label">Fecha y Hora</div>
-                <strong style="font-size: 0.875rem; color: var(--text-primary);">
-                    {{ competencia.datetime|date:"d M Y, H:i" }}
-                </strong>
-            </div>
-            <div>
-                <div class="stats-label">Estado</div>
-                <span id="badge-estado">
-                    {% if competencia.get_status_code == 'running' %}
-                        <span class="badge badge-success" style="font-size: 0.813rem;">
-                            <i class="bi-play-circle-fill"></i> En Curso
-                        </span>
-                    {% elif competencia.get_status_code == 'finished' %}
-                        <span class="badge badge-secondary" style="font-size: 0.813rem;">
-                            <i class="bi-check-circle-fill"></i> Finalizada
-                        </span>
-                    {% else %}
-                        <span class="badge badge-info" style="font-size: 0.813rem;">
-                            <i class="bi-calendar-event"></i> Programada
-                        </span>
-                    {% endif %}
-                </span>
-            </div>
-        </div>
-
-        <!-- Resumen de estadísticas -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.875rem; padding-top: 1rem; border-top: 1px solid var(--border);">
-            <div class="stats-box" style="padding: 0.75rem;">
-                <div class="stats-label">Total Equipos</div>
-                <div class="stats-value" id="stat-total-equipos">{{ total_equipos }}</div>
-            </div>
-            <div class="stats-box" style="padding: 0.75rem;">
-                <div class="stats-label">Calificados</div>
-                <div class="stats-value text-success" id="stat-equipos-calificados">{{ equipos_calificados }}</div>
-            </div>
-            <div class="stats-box" style="padding: 0.75rem;">
-                <div class="stats-label">Descalificados</div>
-                <div class="stats-value text-danger" id="stat-equipos-descalificados">{{ equipos_descalificados }}</div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Filtro por Categoría -->
-{% if categorias %}
-<div class="card mb-4">
-    <div class="card-body" style="padding: 1rem 1.5rem;">
-        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <i class="bi-funnel" style="color: var(--primary);"></i>
-                <span style="font-weight: 600; font-size: 0.875rem;">Filtrar por categoría:</span>
-            </div>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                <a href="{% url 'ui:competencia_detail' competencia.pk %}" 
-                   class="btn {% if not categoria_filtro %}btn-primary{% else %}btn-secondary{% endif %}"
-                   style="font-size: 0.813rem; padding: 0.375rem 0.75rem;">
-                    Todas
-                </a>
-                {% for cat in categorias %}
-                <a href="{% url 'ui:competencia_detail' competencia.pk %}?categoria={{ cat.value }}" 
-                   class="btn {% if cat.selected %}btn-primary{% else %}btn-secondary{% endif %}"
-                   style="font-size: 0.813rem; padding: 0.375rem 0.75rem;">
-                    {{ cat.label }}
-                </a>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<div id="results-container">
-    {% include 'app/partials/competencia_results.html' %}
-</div>
-
-<div style="margin-top: 1.5rem;">
-    <a href="{% url 'ui:competencia_list' %}" class="btn btn-secondary">
-        <i class="bi-arrow-left"></i> Volver
+{% extends 'base.html' %} {% block title %}{{ competencia.name }} · Resultados
+5K Actívate UNL{% endblock %} {% block header_subnav %} {% if competencias_activas and competencias_activas|length > 1 %}
+<nav aria-label="Competencias activas" class="wrap">
+  <div class="stabs">
+    {% for comp_item in competencias_activas %}
+    <a
+      href="{% url 'ui:competencia_detail' comp_item.pk %}"
+      class="stab {% if comp_item.pk == competencia.pk %}is-active{% endif %}"
+    >
+      <span>{{ comp_item.name }}</span>
     </a>
-</div>
+    {% endfor %}
+  </div>
+</nav>
+{% endif %} {% endblock %} {% block content %}
+<!-- HERO OSCURO INSTITUCIONAL CON PISTA ATLÉTICA SVG -->
+<section aria-labelledby="titulo-competencia" class="hero-band">
+  <svg
+    class="hero-track-svg"
+    aria-hidden="true"
+    width="640"
+    height="640"
+    viewBox="0 0 640 640"
+  >
+    <circle
+      cx="320"
+      cy="320"
+      r="300"
+      fill="none"
+      stroke="#d90429"
+      stroke-width="60"
+    ></circle>
+    <circle
+      cx="320"
+      cy="320"
+      r="180"
+      fill="none"
+      stroke="#d90429"
+      stroke-width="40"
+    ></circle>
+  </svg>
 
+  <div class="wrap hero-inner fade">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Actívate UNL · Carrera 5K</p>
+        <h1 id="titulo-competencia" class="hero-title">
+          {{ competencia.name }}
+        </h1>
+        <p class="hero-lead">
+          Cronometraje oficial por equipos de 15 integrantes · {{ competencia.datetime|date:"d \d\e F \d\e Y · H:i" }}
+        </p>
+
+        <div class="hero-controls">
+          {% if categorias %}
+          <div role="group" aria-label="Filtrar por categoría" class="seg-dark">
+            <a
+              href="{{ request.path }}"
+              class="seg-dark-btn {% if not categoria_filtro %}is-active{% endif %}"
+            >
+              Todas
+            </a>
+            {% for cat in categorias %}
+            <a
+              href="{{ request.path }}?categoria={{ cat.value }}"
+              class="seg-dark-btn {% if cat.selected %}is-active{% endif %}"
+            >
+              {{ cat.label }}
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <span
+            class="hero-status-pill"
+            id="hero-status-pill"
+            data-started-at="{% if competencia.started_at %}{{ competencia.started_at.isoformat }}{% endif %}"
+            data-is-running="{% if en_curso %}true{% else %}false{% endif %}"
+          >
+            {% if competencia.get_status_code == 'running' %}
+            <span
+              id="hero-status-dot"
+              class="status-dot is-live"
+              aria-hidden="true"
+            ></span>
+            <span id="hero-status-text">En vivo</span>
+            <span id="hero-live-clock" class="hero-live-clock">00:00:00</span>
+            {% elif competencia.get_status_code == 'finished' %}
+            <span
+              id="hero-status-dot"
+              class="status-dot is-finished"
+              aria-hidden="true"
+            ></span>
+            <span id="hero-status-text">Resultados oficiales · Finalizada</span>
+            <span
+              id="hero-live-clock"
+              class="hero-live-clock"
+              style="display: none"
+              >00:00:00</span
+            >
+            {% else %}
+            <span
+              id="hero-status-dot"
+              class="status-dot is-scheduled"
+              aria-hidden="true"
+            ></span>
+            <span id="hero-status-text">Programada</span>
+            <span
+              id="hero-live-clock"
+              class="hero-live-clock"
+              style="display: none"
+              >00:00:00</span
+            >
+            {% endif %}
+          </span>
+        </div>
+      </div>
+
+      <!-- Tarjeta destacada del Líder / Campeón -->
+      <div id="hero-leader-slot" style="padding-bottom: 6px">
+        {% if lider %}
+        <article class="leader-card">
+          <div class="leader-card-top">
+            <span class="leader-kicker">
+              {% if competencia.get_status_code == 'finished' %}Campeón{% else %}Líder actual{% endif %} · {{ categoria_activa_label }}
+            </span>
+            <span class="leader-trophy" aria-hidden="true">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"></path>
+                <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"></path>
+              </svg>
+            </span>
+          </div>
+          <p class="leader-name">
+            <a href="{% url 'ui:equipo_detail' lider.pk %}">{{ lider.name }}</a>
+          </p>
+          <p class="leader-detail">
+            Dorsal #{{ lider.number }} · {{ lider.get_category_display }} ·
+            Tiempo total: <strong>{{ lider.tiempo_total_formateado }}</strong>
+          </p>
+          {% if escoltas %}
+          <ol class="leader-runners">
+            {% for esc in escoltas %}
+            <li class="leader-runner-row">
+              <span class="pos-chip pos-{{ esc.tone }}"
+                >{{ esc.pos_label }}</span
+              >
+              <a
+                href="{% url 'ui:equipo_detail' esc.equipo.pk %}"
+                class="leader-runner-name"
+              >
+                {{ esc.equipo.name }}
+                <span style="color: var(--muted); font-weight: 500"
+                  >(#{{ esc.equipo.number }})</span
+                >
+              </a>
+              <span class="leader-runner-time"
+                >{{ esc.equipo.tiempo_total_formateado }}</span
+              >
+            </li>
+            {% endfor %}
+          </ol>
+          {% endif %}
+        </article>
+        {% else %}
+        <article class="leader-empty">
+          <span class="leader-empty-kicker">Podio en espera</span>
+          <p class="leader-empty-title">Aún no hay tiempos publicados</p>
+          <p class="leader-empty-text">
+            El equipo líder y el podio oficial aparecerán automáticamente apenas
+            los jueces envíen los primeros registros en meta.
+          </p>
+        </article>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Barra de 4 KPIs -->
+    <dl class="stats-strip">
+      <div class="stat-item">
+        <dt class="stat-dt">Equipos en meta</dt>
+        <dd class="stat-dd">
+          <span id="stat-total-equipos">{{ total_equipos }}</span>{% if total_inscritos %}
+          <span class="stat-sub">/ {{ total_inscritos }}</span>{% endif %}
+        </dd>
+      </div>
+      <div class="stat-item">
+        <dt class="stat-dt">Calificados</dt>
+        <dd class="stat-dd" id="stat-equipos-calificados">
+          {{ equipos_calificados }}
+        </dd>
+      </div>
+      <div class="stat-item">
+        <dt class="stat-dt">Mejor marca individual</dt>
+        <dd class="stat-dd" id="stat-mejor-marca">
+          {{ mejor_marca_global_formateada }}
+        </dd>
+      </div>
+      <div class="stat-item">
+        <dt class="stat-dt">Descalificados</dt>
+        <dd class="stat-dd" id="stat-equipos-descalificados">
+          {{ equipos_descalificados }}
+        </dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<!-- CONTENIDO DE RESULTADOS (PODIO + TABLA) -->
+<main class="wrap main-body">
+  <div id="results-container">
+    {% include 'app/partials/competencia_results.html' %}
+  </div>
+</main>
+{% endblock %} {% block extra_js %}
 <script>
-(() => {
-    const competenciaId = {{ competencia.id|default:'null' }};
-    if (!competenciaId) return;
+  (() => {
+      const competenciaId = {{ competencia.id|default:'null' }};
+      const resultsEl = document.getElementById('results-container');
+      const heroLeaderEl = document.getElementById('hero-leader-slot');
 
-    const resultsEl = document.getElementById('results-container');
-    if (!resultsEl) return;
+      const statTotal = document.getElementById('stat-total-equipos');
+      const statCal = document.getElementById('stat-equipos-calificados');
+      const statDesc = document.getElementById('stat-equipos-descalificados');
+      const statMejor = document.getElementById('stat-mejor-marca');
 
-    const statTotal = document.getElementById('stat-total-equipos');
-    const statCal = document.getElementById('stat-equipos-calificados');
-    const statDesc = document.getElementById('stat-equipos-descalificados');
+      const statusPill = document.getElementById('hero-status-pill');
+      const statusDot = document.getElementById('hero-status-dot');
+      const statusText = document.getElementById('hero-status-text');
+      const liveClockEl = document.getElementById('hero-live-clock');
 
-    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const wsUrl = `${proto}://${window.location.host}/ws/competencia/${competenciaId}/`;
-    const partialBaseUrl = "{% url 'ui:competencia_results_partial' competencia.pk %}";
+      // =========================================================================
+      // 1. CRONÓMETRO EN VIVO EN EL HERO (Sincronizado con started_at)
+      // =========================================================================
+      let clockTimer = null;
 
-    let refreshTimer = null;
-    let inFlight = false;
-    let pending = false;
-    let refreshSeq = 0;
+      const formatElapsed = (ms) => {
+          const safeMs = Math.max(0, ms);
+          const totalSec = Math.floor(safeMs / 1000);
+          const h = Math.floor(totalSec / 3600);
+          const m = Math.floor((totalSec % 3600) / 60);
+          const s = totalSec % 60;
+          return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
 
-    const swapResultsHtml = (html) => {
-        const prevHeight = resultsEl.offsetHeight;
-        if (prevHeight) resultsEl.style.minHeight = `${prevHeight}px`;
+      const startLiveClock = (startedAtIso) => {
+          if (!liveClockEl || !startedAtIso) return;
+          const startTs = Date.parse(startedAtIso);
+          if (Number.isNaN(startTs)) return;
 
-        const tpl = document.createElement('template');
-        tpl.innerHTML = html;
-        resultsEl.replaceChildren(tpl.content);
+          liveClockEl.style.display = '';
+          const tick = () => {
+              liveClockEl.textContent = formatElapsed(Date.now() - startTs);
+          };
+          tick();
+          if (clockTimer) clearInterval(clockTimer);
+          clockTimer = setInterval(tick, 1000);
+      };
 
-        requestAnimationFrame(() => {
-            resultsEl.style.minHeight = '';
-        });
-    };
+      const stopLiveClock = () => {
+          if (clockTimer) {
+              clearInterval(clockTimer);
+              clockTimer = null;
+          }
+          if (liveClockEl) liveClockEl.style.display = 'none';
+      };
 
-    const refreshResults = async () => {
-        if (inFlight) {
-            pending = true;
-            return;
-        }
+      if (statusPill && statusPill.dataset.isRunning === 'true' && statusPill.dataset.startedAt) {
+          startLiveClock(statusPill.dataset.startedAt);
+      }
 
-        inFlight = true;
-        const mySeq = ++refreshSeq;
+      // =========================================================================
+      // 2. BUSCADOR INSTANTÁNEO Y CHIPS DE FILTRO (Se preservan en refrescos WS)
+      // =========================================================================
+      let activeSearchQuery = '';
+      let activeStatusFilter = 'all';
 
-        try {
-            const res = await fetch(`${partialBaseUrl}${window.location.search}`, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
-            if (!res.ok) return;
+      const applyTableFilters = () => {
+          if (!resultsEl) return;
+          const rows = resultsEl.querySelectorAll('tr[data-team-row]');
+          const emptyRow = resultsEl.querySelector('#no-filter-matches');
+          if (!rows.length) return;
 
-            const html = await res.text();
-            if (mySeq !== refreshSeq) return;
+          const q = activeSearchQuery.trim().toLowerCase();
+          let visibleCount = 0;
 
-            swapResultsHtml(html);
+          rows.forEach((row) => {
+              const rowStatus = row.dataset.status || 'ok';
+              const rowText = row.dataset.search || '';
+              const statusOk = activeStatusFilter === 'all' || rowStatus === activeStatusFilter;
+              const searchOk = !q || rowText.includes(q);
+              const show = statusOk && searchOk;
+              row.style.display = show ? '' : 'none';
+              if (show) visibleCount++;
+          });
 
-            const root = resultsEl.querySelector('#results-root');
-            if (root) {
-                if (statTotal) statTotal.textContent = root.dataset.totalEquipos || statTotal.textContent;
-                if (statCal) statCal.textContent = root.dataset.equiposCalificados || statCal.textContent;
-                if (statDesc) statDesc.textContent = root.dataset.equiposDescalificados || statDesc.textContent;
-            }
-        } catch {
-            // No romper la UI si el refresco falla momentáneamente.
-        } finally {
-            inFlight = false;
-            if (pending) {
-                pending = false;
-                scheduleRefresh();
-            }
-        }
-    };
+          if (emptyRow) {
+              emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+          }
+      };
 
-    const scheduleRefresh = () => {
-        if (inFlight) {
-            pending = true;
-            return;
-        }
+      const bindTableControls = () => {
+          if (!resultsEl) return;
+          const searchInput = resultsEl.querySelector('#team-search-input');
+          const chips = resultsEl.querySelectorAll('.fchip[data-status-filter]');
 
-        if (refreshTimer) clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(refreshResults, 120);
-    };
+          // Verificar si el filtro guardado sigue disponible (p.ej. si no hay descalificados)
+          const filterExists = Array.from(chips).some((c) => c.dataset.statusFilter === activeStatusFilter);
+          if (!filterExists) activeStatusFilter = 'all';
 
-    const ws = new WebSocket(wsUrl);
+          chips.forEach((chip) => {
+              chip.classList.toggle('is-active', chip.dataset.statusFilter === activeStatusFilter);
+              chip.addEventListener('click', () => {
+                  activeStatusFilter = chip.dataset.statusFilter || 'all';
+                  chips.forEach((c) => c.classList.toggle('is-active', c === chip));
+                  applyTableFilters();
+              });
+          });
 
-    ws.onmessage = (evt) => {
-        let msg;
-        try { msg = JSON.parse(evt.data); } catch { return; }
+          if (searchInput) {
+              searchInput.value = activeSearchQuery;
+              searchInput.addEventListener('input', (e) => {
+                  activeSearchQuery = e.target.value || '';
+                  applyTableFilters();
+              });
+          }
 
-        if (msg.tipo === 'registros_actualizados') {
-            // Al llegar un equipo nuevo o un mejor tiempo, el ranking puede cambiar.
-            scheduleRefresh();
-            return;
-        }
+          applyTableFilters();
+      };
 
-        if (msg.tipo === 'competencia_iniciada') {
-            const badgeVivo = document.getElementById('badge-en-vivo');
-            if (badgeVivo) badgeVivo.style.display = '';
+      bindTableControls();
 
-            const badgeEstado = document.getElementById('badge-estado');
-            if (badgeEstado) {
-                badgeEstado.innerHTML = `
-                    <span class="badge badge-success" style="font-size: 0.813rem;">
-                        <i class="bi-play-circle-fill"></i> En Curso
-                    </span>
-                `;
-            }
+      // =========================================================================
+      // 3. ACTUALIZACIÓN EN TIEMPO REAL VÍA WEBSOCKET
+      // =========================================================================
+      if (!competenciaId || !resultsEl) return;
 
-            return;
-        }
+      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const wsUrl = `${proto}://${window.location.host}/ws/competencia/${competenciaId}/`;
+      const partialBaseUrl = "{% url 'ui:competencia_results_partial' competencia.pk %}";
 
-        if (msg.tipo === 'competencia_detenida') {
-            const badgeVivo = document.getElementById('badge-en-vivo');
-            if (badgeVivo) badgeVivo.style.display = 'none';
+      let refreshTimer = null;
+      let inFlight = false;
+      let pending = false;
+      let refreshSeq = 0;
 
-            const badgeEstado = document.getElementById('badge-estado');
-            if (badgeEstado) {
-                badgeEstado.innerHTML = `
-                    <span class="badge badge-secondary" style="font-size: 0.813rem;">
-                        <i class="bi-check-circle-fill"></i> Finalizada
-                    </span>
-                `;
-            }
+      const swapResultsHtml = (html) => {
+          const hadSearchFocus = document.activeElement && document.activeElement.id === 'team-search-input';
+          const prevHeight = resultsEl.offsetHeight;
+          if (prevHeight) resultsEl.style.minHeight = `${prevHeight}px`;
 
-            return;
-        }
-    };
+          const tpl = document.createElement('template');
+          tpl.innerHTML = html;
+          resultsEl.replaceChildren(tpl.content);
 
-    ws.onopen = () => {
-        setInterval(() => {
-            if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ tipo: 'ping' }));
-        }, 25000);
-    };
-})();
+          // Sincronizar tarjeta del líder y KPIs en el Hero
+          const root = resultsEl.querySelector('#results-root');
+          if (root) {
+              if (statTotal && root.dataset.totalEquipos) statTotal.textContent = root.dataset.totalEquipos;
+              if (statCal && root.dataset.equiposCalificados) statCal.textContent = root.dataset.equiposCalificados;
+              if (statDesc && root.dataset.equiposDescalificados) statDesc.textContent = root.dataset.equiposDescalificados;
+              if (statMejor && root.dataset.mejorMarca) statMejor.textContent = root.dataset.mejorMarca;
+          }
+
+          const leaderTpl = resultsEl.querySelector('#hero-leader-sync');
+          if (leaderTpl && heroLeaderEl) {
+              heroLeaderEl.replaceChildren(leaderTpl.content.cloneNode(true));
+          }
+
+          bindTableControls();
+
+          if (hadSearchFocus) {
+              const newInput = resultsEl.querySelector('#team-search-input');
+              if (newInput) {
+                  newInput.focus();
+                  const len = newInput.value.length;
+                  newInput.setSelectionRange(len, len);
+              }
+          }
+
+          requestAnimationFrame(() => {
+              resultsEl.style.minHeight = '';
+          });
+      };
+
+      const refreshResults = async () => {
+          if (inFlight) {
+              pending = true;
+              return;
+          }
+
+          inFlight = true;
+          const mySeq = ++refreshSeq;
+
+          try {
+              const res = await fetch(`${partialBaseUrl}${window.location.search}`, {
+                  headers: { 'X-Requested-With': 'XMLHttpRequest' },
+              });
+              if (!res.ok) return;
+
+              const html = await res.text();
+              if (mySeq !== refreshSeq) return;
+              swapResultsHtml(html);
+          } catch {
+              // Mantener la vista actual si hay un corte momentáneo de red.
+          } finally {
+              inFlight = false;
+              if (pending) {
+                  pending = false;
+                  scheduleRefresh();
+              }
+          }
+      };
+
+      const scheduleRefresh = () => {
+          if (inFlight) {
+              pending = true;
+              return;
+          }
+          if (refreshTimer) clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(refreshResults, 120);
+      };
+
+      let ws = null;
+      let heartbeatId = null;
+
+      const connectWs = () => {
+          ws = new WebSocket(wsUrl);
+
+          ws.onopen = () => {
+              if (heartbeatId) clearInterval(heartbeatId);
+              heartbeatId = setInterval(() => {
+                  if (ws && ws.readyState === WebSocket.OPEN) {
+                      ws.send(JSON.stringify({ tipo: 'ping' }));
+                  }
+              }, 25000);
+          };
+
+          ws.onmessage = (evt) => {
+              let msg;
+              try { msg = JSON.parse(evt.data); } catch { return; }
+
+              if (msg.tipo === 'registros_actualizados') {
+                  scheduleRefresh();
+                  return;
+              }
+
+              if (msg.tipo === 'competencia_iniciada') {
+                  if (statusDot) statusDot.className = 'status-dot is-live';
+                  if (statusText) statusText.textContent = 'En vivo';
+                  const startedAt = (msg.competencia && msg.competencia.started_at) || new Date().toISOString();
+                  startLiveClock(startedAt);
+                  return;
+              }
+
+              if (msg.tipo === 'competencia_detenida') {
+                  if (statusDot) statusDot.className = 'status-dot is-finished';
+                  if (statusText) statusText.textContent = 'Resultados oficiales · Finalizada';
+                  stopLiveClock();
+                  scheduleRefresh();
+              }
+          };
+
+          ws.onclose = () => {
+              if (heartbeatId) clearInterval(heartbeatId);
+              setTimeout(connectWs, 4000);
+          };
+      };
+
+      connectWs();
+  })();
 </script>
 {% endblock %}

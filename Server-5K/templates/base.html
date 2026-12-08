@@ -1,103 +1,74 @@
 {% load static %}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Sistema de gestión de competencias y tiempos">
-    <title>{% block title %}Competencias{% endblock %}</title>
-    
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Estilos -->
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
-    <link rel="stylesheet" href="{% static 'css/icons.css' %}">
-    <link rel="stylesheet" href="{% static 'css/animations.css' %}">
-    
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Resultados oficiales en tiempo real — Carrera 5K Actívate UNL · Universidad Nacional de Loja"
+    />
+    <title>{% block title %}Resultados 5K · Actívate UNL{% endblock %}</title>
+
+    <!-- Tipografía oficial de prototipos: Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Estilos del sistema de diseño Actívate UNL -->
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <link rel="stylesheet" href="{% static 'css/icons.css' %}" />
+
     {% block extra_css %}{% endblock %}
-    
-    <style>
-        /* Breadcrumb mejorado */
-        .breadcrumb {
-            display: flex;
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            background: transparent;
-        }
-
-        .breadcrumb-item {
-            display: flex;
-            align-items: center;
-            font-size: 0.938rem;
-            color: var(--text-secondary);
-        }
-
-        .breadcrumb-item + .breadcrumb-item::before {
-            content: "→";
-            padding: 0 0.75rem;
-            color: var(--text-muted);
-            font-weight: 300;
-        }
-
-        .breadcrumb-item.active {
-            color: var(--text-primary);
-            font-weight: 600;
-        }
-
-        .breadcrumb-item a {
-            color: var(--text-secondary);
-            display: flex;
-            align-items: center;
-            gap: 0.375rem;
-            transition: all 0.2s;
-            text-decoration: none;
-        }
-
-        .breadcrumb-item a:hover {
-            color: var(--primary);
-        }
-    </style>
-</head>
-<body>
-    <!-- Navbar Premium -->
-    <nav class="navbar">
-        <div class="container">
-            <a class="navbar-brand" href="{% url 'ui:competencia_list' %}">
-                <i class="bi-trophy-fill"></i> 
-                <span style="background: linear-gradient(135deg, var(--primary), var(--primary-dark)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
-                    Competencias
-                </span>
-            </a>
-            <ul class="navbar-nav">
-                <li>
-                    <a class="nav-link" href="{% url 'ui:competencia_list' %}">
-                        <i class="bi-list-ul"></i> Todas las Competencias
-                    </a>
-                </li>
-            </ul>
+  </head>
+  <body>
+    <!-- Header Institucional Sticky -->
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a
+          class="brand-link"
+          href="{% url 'ui:competencia_list' %}"
+          aria-label="Actívate UNL - Inicio de resultados"
+        >
+          <img
+            src="{% static 'img/activate-unl-logo.png' %}"
+            alt="Actívate UNL - Escuelas de Formación Deportiva"
+            class="brand-logo"
+          />
+        </a>
+        <div class="header-nav">
+          <a href="{% url 'ui:competencia_list' %}" class="header-link hide-sm"
+            >Resultados 5K</a
+          >
+          <a href="/admin/" class="btn-o">
+            <span>Administración</span>
+          </a>
         </div>
-    </nav>
+      </div>
+      {% block header_subnav %}{% endblock %}
+    </header>
 
-    <!-- Main Content -->
-    <div class="container main-container">
-        {% block content %}{% endblock %}
-    </div>
+    <!-- Contenido Principal -->
+    <div class="page-shell">{% block content %}{% endblock %}</div>
 
-    <!-- Footer -->
-    <footer style="background: var(--bg-white); border-top: 1px solid var(--border); padding: 2rem 0; margin-top: 4rem;">
-        <div class="container">
-            <div style="text-align: center; color: var(--text-muted); font-size: 0.875rem;">
-                <p style="margin: 0;">
-                    Sistema de Gestión de Competencias © 2024
-                </p>
-            </div>
-        </div>
+    <!-- Footer Institucional -->
+    <footer class="site-footer">
+      <div class="wrap site-footer-inner">
+        <img
+          src="{% static 'img/activate-unl-logo.png' %}"
+          alt="Actívate UNL"
+          class="footer-logo"
+        />
+        <span class="footer-copy"
+          >Carrera Atlética 5K · Universidad Nacional de Loja</span
+        >
+      </div>
+      <div class="brand-bottom-bar" aria-hidden="true"></div>
     </footer>
 
     {% block extra_js %}{% endblock %}
-</body>
+  </body>
 </html>
