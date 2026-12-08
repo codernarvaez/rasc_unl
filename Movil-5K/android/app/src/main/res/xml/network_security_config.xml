@@ -12,6 +12,9 @@
     <!-- Excepciones para desarrollo local (HTTP) -->
     <!-- En producción con HTTPS, puedes eliminar estas excepciones -->
     <domain-config cleartextTrafficPermitted="true">
+        <!-- Servidor de producción (UNL, sin dominio, solo HTTP por IP) -->
+        <domain includeSubdomains="false">10.10.180.10</domain>
+
         <!-- Localhost para desarrollo -->
         <domain includeSubdomains="true">localhost</domain>
         <domain includeSubdomains="true">127.0.0.1</domain>

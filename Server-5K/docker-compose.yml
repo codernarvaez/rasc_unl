@@ -88,6 +88,23 @@ services:
              python manage.py init_admin &&
              exec daphne -b 0.0.0.0 -p 8000 server.asgi:application"
 
+  # ==========================================================================
+  # Nginx (proxy inverso HTTP en el puerto 80, WebSockets y estáticos)
+  # ==========================================================================
+  nginx:
+    build:
+      context: ./nginx
+    container_name: server5k-nginx
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/mediafiles:ro
+    depends_on:
+      web:
+        condition: service_healthy
+
 # ============================================================================
 # Volúmenes persistentes
 # ============================================================================
