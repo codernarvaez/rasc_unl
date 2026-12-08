@@ -57,6 +57,12 @@ start_server*.ps1
 Dockerfile
 docker-compose*.yml
 .dockerignore
+Makefile
+
+# Credenciales y respaldos locales
+credenciales_*.*
+backups/
+*.sql
 
 # Archivos estáticos compilados (se regeneran en build)
 staticfiles/

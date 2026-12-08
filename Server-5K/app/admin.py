@@ -1,10 +1,15 @@
 from django.contrib import admin
 from django import forms
+from django.db import transaction
+from django.http import HttpResponse
+from django.utils import timezone
 from django.utils.html import format_html
-from django.urls import path
-from django.shortcuts import redirect
+from django.utils.text import slugify
+from django.urls import path, reverse
+from django.shortcuts import redirect, render
 from django.contrib import messages
 from app.models import Competencia, Juez, Equipo, RegistroTiempo, ResultadoEquipo
+from app.services.importacion_service import ImportacionService
 
 # ======= FILTROS PERSONALIZADOS =======
 
@@ -27,6 +32,80 @@ class EstadoCompetenciaFilter(admin.SimpleListFilter):
         if self.value() == 'programada':
             return queryset.filter(is_running=False, finished_at__isnull=True)
         return queryset
+
+# ======= FORMULARIO DE IMPORTACIÓN EXCEL / CSV =======
+
+class ImportarEquiposAdminForm(forms.Form):
+    competencia = forms.ModelChoiceField(
+        queryset=Competencia.objects.filter(is_running=False).order_by('-datetime'),
+        required=False,
+        label="Competencia existente",
+        empty_label="— O crea una nueva competencia abajo —",
+        help_text="Selecciona una competencia existente (que no esté en curso) o deja vacío para crear una nueva.",
+    )
+    nueva_competencia_nombre = forms.CharField(
+        required=False,
+        max_length=200,
+        label="Nombre de nueva competencia",
+        widget=forms.TextInput(attrs={'placeholder': 'Ej: UNL 5K ACTIVATE 2026', 'style': 'width: 320px;'}),
+    )
+    nueva_competencia_fecha = forms.DateTimeField(
+        required=False,
+        label="Fecha y hora de la nueva competencia",
+        widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}),
+        input_formats=['%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M'],
+    )
+    archivo = forms.FileField(
+        label="Archivo Excel (.xlsx) o CSV (.csv)",
+        help_text="Columnas obligatorias: dorsal, equipo, categoria, juez_nombre. Opcionales: juez_apellido, juez_usuario, juez_password, juez_email.",
+    )
+    modo_produccion = forms.ChoiceField(
+        choices=[
+            ('prod', 'Producción — Contraseñas aleatorias seguras de 12 caracteres (Recomendado)'),
+            ('dev', 'Pruebas / Ensayo — Contraseñas simples (juez1123, juez2123...)'),
+        ],
+        initial='prod',
+        label="Generación de contraseñas",
+        help_text="Se aplica a las filas cuya columna juez_password esté vacía.",
+    )
+    reemplazar_equipos = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Reemplazar equipos previos de esta competencia",
+        help_text="Elimina los equipos actuales de la competencia seleccionada antes de importar (bloqueado si ya existen tiempos registrados).",
+    )
+    activar_exclusiva = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Dejar esta competencia como la única activa",
+        help_text="Marca esta competencia como activa y desactiva las competencias de años anteriores (conservando sus resultados históricos).",
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        competencia = cleaned_data.get('competencia')
+        nuevo_nombre = (cleaned_data.get('nueva_competencia_nombre') or '').strip()
+        nueva_fecha = cleaned_data.get('nueva_competencia_fecha')
+
+        if not competencia and not nuevo_nombre:
+            raise forms.ValidationError(
+                "Selecciona una competencia existente o escribe el nombre para crear una nueva."
+            )
+        if competencia and nuevo_nombre:
+            raise forms.ValidationError(
+                "Elige solo una opción: selecciona una competencia existente O escribe el nombre de una nueva, no ambas."
+            )
+        if nuevo_nombre and not nueva_fecha:
+            cleaned_data['nueva_competencia_fecha'] = timezone.now() + timezone.timedelta(days=7)
+
+        archivo = cleaned_data.get('archivo')
+        if archivo:
+            lower_name = archivo.name.lower()
+            if not (lower_name.endswith('.xlsx') or lower_name.endswith('.csv')):
+                self.add_error('archivo', "Solo se aceptan archivos .xlsx o .csv.")
+
+        return cleaned_data
+
 
 # ======= INLINES =======
 
@@ -157,22 +236,27 @@ class CompetenciaAdmin(admin.ModelAdmin):
                 url
             )
         else:
-            # Botón para iniciar (verde)
-            from django.urls import reverse
-            from django.utils.html import format_html
+            # Botones para iniciar (verde) e importar Excel/CSV (azul)
             import json
 
-            url = reverse('admin:app_competencia_iniciar', args=[obj.pk])
-            # Usar json.dumps para escapar de forma segura el nombre para JavaScript
+            iniciar_url = reverse('admin:app_competencia_iniciar', args=[obj.pk])
+            importar_url = f"{reverse('admin:app_competencia_importar')}?competencia={obj.pk}"
             confirm_message = f"¿Iniciar la competencia {json.dumps(obj.name)}?"
             
             return format_html(
+                '<div style="display: flex; gap: 6px; flex-wrap: wrap;">'
                 '<a class="button" href="{}" onclick="return confirm({});" '
                 'style="background-color: #28a745; color: white; padding: 6px 12px; '
                 'text-decoration: none; border-radius: 4px; font-size: 12px; font-weight: bold; '
                 'display: inline-block; border: none; cursor: pointer;">'
-                'Iniciar</a>',
-                url, confirm_message
+                'Iniciar</a>'
+                '<a class="button" href="{}" '
+                'style="background-color: #1e3a8a; color: white; padding: 6px 10px; '
+                'text-decoration: none; border-radius: 4px; font-size: 12px; font-weight: bold; '
+                'display: inline-block; border: none; cursor: pointer;">'
+                'Importar Excel/CSV</a>'
+                '</div>',
+                iniciar_url, confirm_message, importar_url
             )
     
     acciones_competencia.short_description = 'Acciones'
@@ -222,9 +306,29 @@ class CompetenciaAdmin(admin.ModelAdmin):
     detener_competencia.short_description = "Detener competencia(s) seleccionada(s)"
 
     def get_urls(self):
-        """Agrega URLs personalizadas para los botones de acción"""
+        """Agrega URLs personalizadas para iniciar/detener e importar Excel/CSV"""
         urls = super().get_urls()
         custom_urls = [
+            path(
+                'importar/',
+                self.admin_site.admin_view(self.importar_equipos_view),
+                name='app_competencia_importar',
+            ),
+            path(
+                'importar/resultado/',
+                self.admin_site.admin_view(self.importar_resultado_view),
+                name='app_competencia_importar_resultado',
+            ),
+            path(
+                'importar/plantilla/<str:formato>/',
+                self.admin_site.admin_view(self.descargar_plantilla_view),
+                name='app_competencia_importar_plantilla',
+            ),
+            path(
+                'importar/credenciales/<str:formato>/',
+                self.admin_site.admin_view(self.descargar_credenciales_view),
+                name='app_competencia_importar_credenciales',
+            ),
             path(
                 '<int:competencia_id>/iniciar/',
                 self.admin_site.admin_view(self.iniciar_competencia_view),
@@ -237,6 +341,129 @@ class CompetenciaAdmin(admin.ModelAdmin):
             ),
         ]
         return custom_urls + urls
+
+    SESSION_IMPORT_KEY = 'ultima_importacion_credenciales'
+
+    def importar_equipos_view(self, request):
+        """Vista en Django Admin para subir Excel (.xlsx) o CSV (.csv) de jueces y equipos."""
+        errores_archivo = []
+        initial = {}
+        comp_param = request.GET.get('competencia')
+        if comp_param and comp_param.isdigit():
+            initial['competencia'] = int(comp_param)
+
+        if request.method == 'POST':
+            form = ImportarEquiposAdminForm(request.POST, request.FILES)
+            if form.is_valid():
+                archivo = form.cleaned_data['archivo']
+                file_bytes = archivo.read()
+                modo_prod = form.cleaned_data['modo_produccion'] == 'prod'
+                reemplazar = form.cleaned_data['reemplazar_equipos']
+                activar_exclusiva = form.cleaned_data['activar_exclusiva']
+
+                try:
+                    with transaction.atomic():
+                        competencia = form.cleaned_data['competencia']
+                        if competencia is None:
+                            competencia = Competencia.objects.create(
+                                name=form.cleaned_data['nueva_competencia_nombre'].strip(),
+                                datetime=form.cleaned_data['nueva_competencia_fecha'],
+                                is_active=True,
+                                is_running=False,
+                            )
+
+                        resultado = ImportacionService.importar_en_competencia(
+                            competencia=competencia,
+                            file_bytes=file_bytes,
+                            filename=archivo.name,
+                            modo_produccion=modo_prod,
+                            reemplazar_equipos=reemplazar,
+                            activar_exclusiva=activar_exclusiva,
+                        )
+                        if not resultado['exito']:
+                            errores_archivo = resultado['errores']
+                            transaction.set_rollback(True)
+                        else:
+                            request.session[self.SESSION_IMPORT_KEY] = resultado
+                            messages.success(
+                                request,
+                                f"Se importaron {resultado['total_equipos']} equipos en "
+                                f"'{resultado['competencia_nombre']}'. Descarga las credenciales abajo.",
+                            )
+                            return redirect('admin:app_competencia_importar_resultado')
+                except Exception as exc:
+                    errores_archivo = [f"Error inesperado durante la importación: {exc}"]
+        else:
+            form = ImportarEquiposAdminForm(initial=initial)
+
+        context = {
+            **self.admin_site.each_context(request),
+            'opts': self.model._meta,
+            'title': 'Importar Equipos y Jueces (Excel / CSV)',
+            'form': form,
+            'errores_archivo': errores_archivo,
+        }
+        return render(request, 'admin/app/competencia/importar_equipos.html', context)
+
+    def importar_resultado_view(self, request):
+        """Muestra resumen de importación y botones para descargar credenciales."""
+        resumen = request.session.get(self.SESSION_IMPORT_KEY)
+        if not resumen:
+            messages.warning(request, "No hay una importación reciente en la sesión actual.")
+            return redirect('admin:app_competencia_importar')
+
+        context = {
+            **self.admin_site.each_context(request),
+            'opts': self.model._meta,
+            'title': f"Credenciales Generadas — {resumen['competencia_nombre']}",
+            'resumen': resumen,
+        }
+        return render(request, 'admin/app/competencia/importar_resultado.html', context)
+
+    def descargar_plantilla_view(self, request, formato):
+        """Descarga plantilla de ejemplo en .xlsx o .csv."""
+        formato = formato.lower()
+        if formato == 'xlsx':
+            contenido = ImportacionService.generar_plantilla_xlsx()
+            response = HttpResponse(
+                contenido,
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            )
+            response['Content-Disposition'] = 'attachment; filename="plantilla_equipos_jueces_5k.xlsx"'
+            return response
+        if formato == 'csv':
+            contenido = ImportacionService.generar_plantilla_csv()
+            response = HttpResponse(contenido, content_type='text/csv; charset=utf-8')
+            response['Content-Disposition'] = 'attachment; filename="plantilla_equipos_jueces_5k.csv"'
+            return response
+        messages.error(request, "Formato de plantilla no válido.")
+        return redirect('admin:app_competencia_importar')
+
+    def descargar_credenciales_view(self, request, formato):
+        """Descarga las credenciales de la última importación en .xlsx o .txt."""
+        resumen = request.session.get(self.SESSION_IMPORT_KEY)
+        if not resumen:
+            messages.error(request, "La sesión de credenciales expiró. Realiza la importación nuevamente.")
+            return redirect('admin:app_competencia_importar')
+
+        slug = slugify(resumen['competencia_nombre']) or 'competencia_5k'
+        formato = formato.lower()
+        if formato == 'xlsx':
+            contenido = ImportacionService.generar_credenciales_xlsx(resumen)
+            response = HttpResponse(
+                contenido,
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            )
+            response['Content-Disposition'] = f'attachment; filename="credenciales_{slug}.xlsx"'
+            return response
+        if formato == 'txt':
+            contenido = ImportacionService.generar_credenciales_txt(resumen)
+            response = HttpResponse(contenido, content_type='text/plain; charset=utf-8')
+            response['Content-Disposition'] = f'attachment; filename="credenciales_{slug}.txt"'
+            return response
+
+        messages.error(request, "Formato de descarga no soportado.")
+        return redirect('admin:app_competencia_importar_resultado')
 
     def iniciar_competencia_view(self, request, competencia_id):
         """Vista para iniciar una competencia desde el botón"""

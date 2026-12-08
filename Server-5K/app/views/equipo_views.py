@@ -76,13 +76,21 @@ class EquipoViewSet(viewsets.ReadOnlyModelViewSet):
         juez = self.request.user
         queryset = queryset.filter(judge_id=juez.id)
         
-        # Filtro por competencia (opcional, ya está filtrado por juez)
-        competition_id = self.request.query_params.get('competition_id')
+        # Filtro por competencia (acepta competition_id o competencia_id; si no viene, solo competencias activas)
+        competition_id = (
+            self.request.query_params.get('competition_id')
+            or self.request.query_params.get('competencia_id')
+        )
         if competition_id:
             queryset = queryset.filter(competition_id=competition_id)
-        
-        # Filtro por juez (opcional, redundante pero se mantiene para compatibilidad)
-        judge_id = self.request.query_params.get('judge_id')
+        else:
+            queryset = queryset.filter(competition__is_active=True)
+
+        # Filtro por juez (acepta judge_id o juez_id)
+        judge_id = (
+            self.request.query_params.get('judge_id')
+            or self.request.query_params.get('juez_id')
+        )
         if judge_id:
             queryset = queryset.filter(judge_id=judge_id)
         

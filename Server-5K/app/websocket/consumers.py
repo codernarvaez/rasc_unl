@@ -116,14 +116,16 @@ class JuezConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def get_competencia_id_del_juez(self):
         """
-        Obtiene el ID de la competencia del primer equipo del juez.
+        Obtiene el ID de la competencia activa del equipo del juez.
         Debe ser async porque accede a la base de datos.
         """
-        equipo = self.juez.teams.select_related('competition').first()
+        equipo = self.juez.teams.select_related('competition').filter(
+            competition__is_active=True
+        ).first()
         if equipo:
             logger.debug("Team found: equipo=%s competencia=%s", equipo.name, equipo.competition.name)
             return equipo.competition_id
-        logger.warning("Judge has no assigned teams juez_id=%s", self.juez_id)
+        logger.warning("Judge has no assigned teams in active competition juez_id=%s", self.juez_id)
         return None
 
     async def disconnect(self, close_code):

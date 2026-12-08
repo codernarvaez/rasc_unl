@@ -65,6 +65,8 @@ djangorestframework-simplejwt==5.5.1
     # via server5k (pyproject.toml)
 drf-spectacular==0.29.0
     # via server5k (pyproject.toml)
+et-xmlfile==2.0.0
+    # via openpyxl
 frozenlist==1.8.0
     # via
     #   aiohttp
@@ -98,6 +100,8 @@ multidict==6.7.0
     # via
     #   aiohttp
     #   yarl
+openpyxl==3.1.5
+    # via server5k (pyproject.toml)
 packaging==25.0
     # via incremental
 propcache==0.4.1
@@ -148,10 +152,6 @@ txaio==25.12.2
     # via autobahn
 typing-extensions==4.15.0
     # via twisted
-tzdata==2025.2
-    # via
-    #   django
-    #   psycopg
 ujson==5.11.0
     # via autobahn
 uritemplate==4.2.0

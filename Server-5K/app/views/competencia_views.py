@@ -79,14 +79,20 @@ class CompetenciaViewSet(viewsets.ReadOnlyModelViewSet):
             # Si el juez no tiene equipo asignado, no mostrar ninguna competencia
             queryset = queryset.none()
         
-        # Filtro por is_active
+        # Filtro por is_active / activa (por defecto solo activas para evitar mezclar años anteriores)
         is_active = self.request.query_params.get('is_active')
+        if is_active is None:
+            is_active = self.request.query_params.get('activa')
         if is_active is not None:
             is_active_bool = is_active.lower() == 'true'
             queryset = queryset.filter(is_active=is_active_bool)
-        
-        # Filtro por is_running
+        else:
+            queryset = queryset.filter(is_active=True)
+
+        # Filtro por is_running / en_curso
         is_running = self.request.query_params.get('is_running')
+        if is_running is None:
+            is_running = self.request.query_params.get('en_curso')
         if is_running is not None:
             is_running_bool = is_running.lower() == 'true'
             queryset = queryset.filter(is_running=is_running_bool)

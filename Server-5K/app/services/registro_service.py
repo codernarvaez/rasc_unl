@@ -51,16 +51,6 @@ class RegistroService:
                         'error': 'El juez no tiene equipos asignados'
                     }
 
-                # Obtener la competencia del primer equipo
-                competencia_juez = equipos.first().competition
-                
-                # Verificar que la competencia esté en curso
-                if not competencia_juez or not competencia_juez.is_running:
-                    return {
-                        'exito': False,
-                        'error': 'No se pueden registrar tiempos. La competencia no ha iniciado o ya finalizó.'
-                    }
-                
                 # Verificar que el equipo existe y pertenece a este juez
                 try:
                     equipo = Equipo.objects.select_for_update().get(id=equipo_id)
@@ -74,6 +64,14 @@ class RegistroService:
                     return {
                         'exito': False,
                         'error': f'El equipo con ID {equipo_id} no pertenece a tu lista de equipos asignados'
+                    }
+
+                # Verificar que la competencia de ESTE equipo esté en curso (soporte multi-año)
+                competencia_equipo = equipo.competition
+                if not competencia_equipo or not competencia_equipo.is_running:
+                    return {
+                        'exito': False,
+                        'error': 'No se pueden registrar tiempos. La competencia no ha iniciado o ya finalizó.'
                     }
                 
                 # Verificar si ya existe un registro con este record_id (idempotencia)
@@ -200,22 +198,6 @@ class RegistroService:
                         ]
                     }
                 
-                # Obtener la competencia del primer equipo
-                competencia_juez = equipos.first().competition
-                
-                # Verificar que la competencia esté en curso
-                if not competencia_juez or not competencia_juez.is_running:
-                    return {
-                        'total_enviados': len(registros),
-                        'total_guardados': 0,
-                        'total_fallidos': len(registros),
-                        'registros_guardados': [],
-                        'registros_fallidos': [
-                            {'indice': i, 'error': 'La competencia no está en curso'}
-                            for i in range(len(registros))
-                        ]
-                    }
-                
                 # Verificar que el equipo existe y pertenece a este juez
                 try:
                     equipo = Equipo.objects.select_for_update().get(id=equipo_id)
@@ -239,6 +221,20 @@ class RegistroService:
                         'registros_guardados': [],
                         'registros_fallidos': [
                             {'indice': i, 'error': 'El equipo no pertenece al juez'}
+                            for i in range(len(registros))
+                        ]
+                    }
+
+                # Verificar que la competencia de ESTE equipo esté en curso (soporte multi-año)
+                competencia_equipo = equipo.competition
+                if not competencia_equipo or not competencia_equipo.is_running:
+                    return {
+                        'total_enviados': len(registros),
+                        'total_guardados': 0,
+                        'total_fallidos': len(registros),
+                        'registros_guardados': [],
+                        'registros_fallidos': [
+                            {'indice': i, 'error': 'La competencia no está en curso'}
                             for i in range(len(registros))
                         ]
                     }

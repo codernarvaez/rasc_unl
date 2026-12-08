@@ -62,3 +62,8 @@ Thumbs.db
 # === Celery (si lo usas) ===
 celerybeat-schedule
 celerybeat.pid
+
+# === Credenciales generadas y respaldos de BD (CRÍTICO) ===
+credenciales_*.*
+backups/
+*.sql

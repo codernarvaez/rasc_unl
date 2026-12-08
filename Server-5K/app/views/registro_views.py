@@ -88,23 +88,7 @@ class RegistrarTiemposView(APIView):
         
         try:
             with transaction.atomic():
-                # Verificar que el juez tenga equipos asignados
-                equipos_juez = juez.teams.select_related('competition').all()
-                if not equipos_juez.exists():
-                    return Response(
-                        {"exito": False, "error": "No tienes equipos asignados"},
-                        status=status.HTTP_403_FORBIDDEN
-                    )
-                
-                # Verificar que la competencia esté en curso
-                competencia = equipos_juez.first().competition
-                if not competencia or not competencia.is_running:
-                    return Response(
-                        {"exito": False, "error": "La competencia no está en curso"},
-                        status=status.HTTP_400_BAD_REQUEST
-                    )
-                
-                # Obtener el equipo y verificar pertenencia
+                # Obtener el equipo específico y verificar pertenencia
                 try:
                     equipo = Equipo.objects.select_for_update().get(id=equipo_id)
                 except Equipo.DoesNotExist:
@@ -112,11 +96,19 @@ class RegistrarTiemposView(APIView):
                         {"exito": False, "error": f"Equipo {equipo_id} no existe"},
                         status=status.HTTP_404_NOT_FOUND
                     )
-                
+
                 if equipo.judge_id != juez.id:
                     return Response(
                         {"exito": False, "error": "Este equipo no te pertenece"},
                         status=status.HTTP_403_FORBIDDEN
+                    )
+
+                # Verificar que la competencia de ESTE equipo esté en curso (soporte multi-año)
+                competencia = equipo.competition
+                if not competencia or not competencia.is_running:
+                    return Response(
+                        {"exito": False, "error": "La competencia no está en curso"},
+                        status=status.HTTP_400_BAD_REQUEST
                     )
                 
                 # Delegar creación en el servicio (usa bulk_create + idempotencia)

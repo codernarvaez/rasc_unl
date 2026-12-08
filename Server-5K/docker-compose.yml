@@ -85,6 +85,7 @@ services:
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
+             python manage.py init_admin &&
              exec daphne -b 0.0.0.0 -p 8000 server.asgi:application"
 
 # ============================================================================

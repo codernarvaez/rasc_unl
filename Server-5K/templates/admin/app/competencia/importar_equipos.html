@@ -1,0 +1,82 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Inicio</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url 'admin:app_competencia_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" style="max-width: 900px;">
+
+    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 16px 20px; margin-bottom: 20px;">
+        <h3 style="margin-top: 0; color: #1e3a8a;">Plantilla de ejemplo</h3>
+        <p style="margin: 6px 0 12px 0;">
+            Descarga la plantilla con los encabezados listos, complétala con los equipos y jueces del evento (por ejemplo <strong>UNL 5K ACTIVATE 2026</strong>) y súbela aquí:
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'admin:app_competencia_importar_plantilla' 'xlsx' %}" class="button"
+               style="background-color: #15803d; color: #fff; padding: 8px 14px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                Descargar Plantilla Excel (.xlsx)
+            </a>
+            <a href="{% url 'admin:app_competencia_importar_plantilla' 'csv' %}" class="button"
+               style="background-color: #334155; color: #fff; padding: 8px 14px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                Descargar Plantilla CSV (.csv)
+            </a>
+        </div>
+        <p style="margin: 12px 0 0 0; font-size: 12px; color: #475569;">
+            <strong>Columnas obligatorias:</strong> <code>dorsal</code>, <code>equipo</code>, <code>categoria</code> (<code>estudiantes</code> o <code>interfacultades</code>), <code>juez_nombre</code>.<br>
+            <strong>Columnas opcionales:</strong> <code>juez_apellido</code>, <code>juez_usuario</code> (auto: <code>juez1</code>, <code>juez2</code>...), <code>juez_password</code> (auto según el modo elegido), <code>juez_email</code>.
+        </p>
+    </div>
+
+    {% if form.non_field_errors or errores_archivo %}
+    <div style="background: #fef2f2; border: 1px solid #ef4444; color: #991b1b; border-radius: 6px; padding: 14px 18px; margin-bottom: 20px;">
+        <strong style="display: block; margin-bottom: 8px;">No se aplicó ningún cambio. Corrige los siguientes errores:</strong>
+        <ul style="margin: 0; padding-left: 20px;">
+            {% for err in form.non_field_errors %}
+            <li>{{ err }}</li>
+            {% endfor %}
+            {% for err in errores_archivo %}
+            <li>{{ err }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <fieldset class="module aligned">
+            <h2>1. Competencia destino</h2>
+            {% for field in form %}
+                {% if field.name == 'archivo' %}
+        </fieldset>
+        <fieldset class="module aligned">
+            <h2>2. Archivo y opciones de carga</h2>
+                {% endif %}
+                <div class="form-row{% if field.errors %} errors{% endif %}">
+                    {{ field.errors }}
+                    <div>
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% if field.help_text %}
+                        <div class="help">{{ field.help_text|safe }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </fieldset>
+
+        <div class="submit-row">
+            <input type="submit" value="Importar Equipos y Generar Credenciales" class="default">
+            <p class="deletelink-box">
+                <a href="{% url 'admin:app_competencia_changelist' %}" class="closelink">Cancelar</a>
+            </p>
+        </div>
+    </form>
+</div>
+{% endblock %}

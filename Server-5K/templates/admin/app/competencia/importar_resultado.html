@@ -1,0 +1,77 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Inicio</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url 'admin:app_competencia_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+
+    <div style="background: #f0fdf4; border: 1px solid #22c55e; border-radius: 6px; padding: 18px 22px; margin-bottom: 20px;">
+        <h2 style="margin: 0 0 8px 0; color: #166534;">
+            Importación completada — {{ resumen.competencia_nombre }}
+        </h2>
+        <p style="margin: 0 0 14px 0; color: #14532d;">
+            Equipos cargados: <strong>{{ resumen.total_equipos }}</strong>
+            (Interfacultades: <strong>{{ resumen.total_interfacultades }}</strong> |
+            Estudiantes: <strong>{{ resumen.total_estudiantes }}</strong>) &bull;
+            Jueces nuevos: <strong>{{ resumen.jueces_nuevos }}</strong> &bull;
+            Jueces actualizados: <strong>{{ resumen.jueces_actualizados }}</strong>
+        </p>
+
+        {% if resumen.modo_produccion %}
+        <p style="margin: 0 0 14px 0; color: #991b1b; font-weight: bold;">
+            IMPORTANTE: Descarga y guarda el archivo de credenciales ahora. Las contraseñas se almacenan hasheadas en la base de datos y no se pueden volver a consultar después.
+        </p>
+        {% endif %}
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <a href="{% url 'admin:app_competencia_importar_credenciales' 'xlsx' %}" class="button"
+               style="background-color: #15803d; color: #fff; padding: 10px 16px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                Descargar Credenciales en Excel (.xlsx)
+            </a>
+            <a href="{% url 'admin:app_competencia_importar_credenciales' 'txt' %}" class="button"
+               style="background-color: #1e3a8a; color: #fff; padding: 10px 16px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                Descargar Credenciales para Imprimir (.txt)
+            </a>
+            <a href="{% url 'admin:app_competencia_changelist' %}" class="button"
+               style="background-color: #475569; color: #fff; padding: 10px 16px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                Volver a Competencias
+            </a>
+        </div>
+    </div>
+
+    <div class="module">
+        <table style="width: 100%;">
+            <thead>
+                <tr>
+                    <th>Dorsal</th>
+                    <th>Equipo</th>
+                    <th>Categoría</th>
+                    <th>Juez</th>
+                    <th>Usuario</th>
+                    <th>Contraseña</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cred in resumen.credenciales %}
+                <tr>
+                    <td><strong>#{{ cred.dorsal }}</strong></td>
+                    <td>{{ cred.equipo }}</td>
+                    <td>{{ cred.categoria }}</td>
+                    <td>{{ cred.juez_nombre }}</td>
+                    <td><code>{{ cred.username }}</code></td>
+                    <td><code>{{ cred.password }}</code></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
