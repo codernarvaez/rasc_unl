@@ -5,6 +5,7 @@ Vistas HTML para la interfaz web pública de resultados (estilo Actívate UNL).
 
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 
 from app.models import Competencia, Equipo, RegistroTiempo
 from app.models.equipo import CATEGORIA_CHOICES
@@ -201,7 +202,25 @@ def _construir_contexto_competencia(request, competencia, competencias_activas=N
             Competencia.objects.filter(is_active=True).order_by('-is_running', '-datetime')
         )
 
+    # Cronómetro de carrera calculado con la hora del servidor, para no depender
+    # del reloj (posiblemente desfasado) del dispositivo de cada espectador.
+    clock_elapsed_ms = ''
+    if competencia.started_at:
+        fin = competencia.finished_at if not competencia.is_running else None
+        clock_elapsed_ms = max(
+            0, int(((fin or timezone.now()) - competencia.started_at).total_seconds() * 1000)
+        )
+
+    if clock_elapsed_ms != '':
+        clock_display = _formatear_hms(clock_elapsed_ms)
+    elif competencia.finished_at:
+        clock_display = '--:--:--'
+    else:
+        clock_display = '00:00:00'
+
     return {
+        'clock_elapsed_ms': clock_elapsed_ms,
+        'clock_display': clock_display,
         'competencia': competencia,
         'competencias_activas': competencias_activas,
         'equipos': equipos_list,

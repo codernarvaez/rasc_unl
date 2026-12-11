@@ -176,7 +176,7 @@ REST_FRAMEWORK = {
 # === DRF-SPECTACULAR (Documentación API) ===
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Server5K API',
-    'DESCRIPTION': 'API para gestión de competencias 5K con registro de tiempos en tiempo real',
+    'DESCRIPTION': 'API para gestión de competencias atléticas con registro de tiempos en tiempo real',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,

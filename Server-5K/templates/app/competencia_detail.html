@@ -1,5 +1,5 @@
 {% extends 'base.html' %} {% block title %}{{ competencia.name }} · Resultados
-5K Actívate UNL{% endblock %} {% block header_subnav %} {% if competencias_activas and competencias_activas|length > 1 %}
+Actívate UNL{% endblock %} {% block header_subnav %} {% if competencias_activas and competencias_activas|length > 1 %}
 <nav aria-label="Competencias activas" class="wrap">
   <div class="stabs">
     {% for comp_item in competencias_activas %}
@@ -43,7 +43,7 @@
   <div class="wrap hero-inner fade">
     <div class="hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Actívate UNL · Carrera 5K</p>
+        <p class="eyebrow">Actívate UNL · Carrera Atlética</p>
         <h1 id="titulo-competencia" class="hero-title">
           {{ competencia.name }}
         </h1>
@@ -51,12 +51,40 @@
           Cronometraje oficial por equipos de 15 integrantes · {{ competencia.datetime|date:"d \d\e F \d\e Y · H:i" }}
         </p>
 
-        <div class="hero-controls">
-          {% if categorias %}
-          <div role="group" aria-label="Filtrar por categoría" class="seg-dark">
+        {% with clock_status=competencia.get_status_code %}
+        <div
+          class="race-clock is-{{ clock_status }}"
+          id="race-clock"
+          data-status="{{ clock_status }}"
+          data-elapsed-ms="{{ clock_elapsed_ms }}"
+        >
+          <div class="race-clock-head">
+            <span
+              id="race-clock-dot"
+              class="status-dot {% if clock_status == 'running' %}is-live{% elif clock_status == 'finished' %}is-finished{% else %}is-scheduled{% endif %}"
+              aria-hidden="true"
+            ></span>
+            <span id="race-clock-status">
+              {% if clock_status == 'running' %}En vivo{% elif clock_status == 'finished' %}Finalizada · Resultados oficiales{% else %}Programada{% endif %}
+            </span>
+          </div>
+          <p class="race-clock-label" id="race-clock-label">
+            {% if clock_status == 'running' %}Tiempo de carrera{% elif clock_status == 'finished' %}Tiempo final de carrera{% else %}La carrera aún no inicia{% endif %}
+          </p>
+          <p class="race-clock-time" id="race-clock-time" role="timer" aria-live="off">
+            {{ clock_display }}
+          </p>
+        </div>
+        {% endwith %}
+
+        {% if categorias %}
+        <div class="cat-filter">
+          <span class="cat-filter-label" id="cat-filter-label">Filtrar por categoría</span>
+          <div role="group" aria-labelledby="cat-filter-label" class="seg-dark">
             <a
               href="{{ request.path }}"
               class="seg-dark-btn {% if not categoria_filtro %}is-active{% endif %}"
+              {% if not categoria_filtro %}aria-current="true"{% endif %}
             >
               Todas
             </a>
@@ -64,56 +92,14 @@
             <a
               href="{{ request.path }}?categoria={{ cat.value }}"
               class="seg-dark-btn {% if cat.selected %}is-active{% endif %}"
+              {% if cat.selected %}aria-current="true"{% endif %}
             >
               {{ cat.label }}
             </a>
             {% endfor %}
           </div>
-          {% endif %}
-
-          <span
-            class="hero-status-pill"
-            id="hero-status-pill"
-            data-started-at="{% if competencia.started_at %}{{ competencia.started_at.isoformat }}{% endif %}"
-            data-is-running="{% if en_curso %}true{% else %}false{% endif %}"
-          >
-            {% if competencia.get_status_code == 'running' %}
-            <span
-              id="hero-status-dot"
-              class="status-dot is-live"
-              aria-hidden="true"
-            ></span>
-            <span id="hero-status-text">En vivo</span>
-            <span id="hero-live-clock" class="hero-live-clock">00:00:00</span>
-            {% elif competencia.get_status_code == 'finished' %}
-            <span
-              id="hero-status-dot"
-              class="status-dot is-finished"
-              aria-hidden="true"
-            ></span>
-            <span id="hero-status-text">Resultados oficiales · Finalizada</span>
-            <span
-              id="hero-live-clock"
-              class="hero-live-clock"
-              style="display: none"
-              >00:00:00</span
-            >
-            {% else %}
-            <span
-              id="hero-status-dot"
-              class="status-dot is-scheduled"
-              aria-hidden="true"
-            ></span>
-            <span id="hero-status-text">Programada</span>
-            <span
-              id="hero-live-clock"
-              class="hero-live-clock"
-              style="display: none"
-              >00:00:00</span
-            >
-            {% endif %}
-          </span>
         </div>
+        {% endif %}
       </div>
 
       <!-- Tarjeta destacada del Líder / Campeón -->
@@ -233,13 +219,17 @@
       const statDesc = document.getElementById('stat-equipos-descalificados');
       const statMejor = document.getElementById('stat-mejor-marca');
 
-      const statusPill = document.getElementById('hero-status-pill');
-      const statusDot = document.getElementById('hero-status-dot');
-      const statusText = document.getElementById('hero-status-text');
-      const liveClockEl = document.getElementById('hero-live-clock');
+      const clockBox = document.getElementById('race-clock');
+      const clockDot = document.getElementById('race-clock-dot');
+      const clockStatus = document.getElementById('race-clock-status');
+      const clockLabel = document.getElementById('race-clock-label');
+      const clockTime = document.getElementById('race-clock-time');
 
       // =========================================================================
-      // 1. CRONÓMETRO EN VIVO EN EL HERO (Sincronizado con started_at)
+      // 1. CRONÓMETRO DE CARRERA EN EL HERO
+      //    El servidor envía el tiempo transcurrido al cargar la página; desde ahí
+      //    se cuenta con el reloj local, así un celular con la hora desfasada
+      //    igual muestra el tiempo correcto.
       // =========================================================================
       let clockTimer = null;
 
@@ -252,30 +242,44 @@
           return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       };
 
-      const startLiveClock = (startedAtIso) => {
-          if (!liveClockEl || !startedAtIso) return;
-          const startTs = Date.parse(startedAtIso);
-          if (Number.isNaN(startTs)) return;
+      // Date.parse no acepta en todos los navegadores más de 3 decimales (Python envía 6).
+      const parseIso = (iso) => (iso ? Date.parse(String(iso).replace(/(\.\d{3})\d+/, '$1')) : NaN);
 
-          liveClockEl.style.display = '';
-          const tick = () => {
-              liveClockEl.textContent = formatElapsed(Date.now() - startTs);
-          };
-          tick();
-          if (clockTimer) clearInterval(clockTimer);
-          clockTimer = setInterval(tick, 1000);
+      const setClockState = (state) => {
+          if (!clockBox) return;
+          clockBox.classList.remove('is-running', 'is-finished', 'is-scheduled');
+          clockBox.classList.add(`is-${state}`);
+          clockBox.dataset.status = state;
+          const ui = {
+              running: ['is-live', 'En vivo', 'Tiempo de carrera'],
+              finished: ['is-finished', 'Finalizada · Resultados oficiales', 'Tiempo final de carrera'],
+              scheduled: ['is-scheduled', 'Programada', 'La carrera aún no inicia'],
+          }[state];
+          if (clockDot) clockDot.className = `status-dot ${ui[0]}`;
+          if (clockStatus) clockStatus.textContent = ui[1];
+          if (clockLabel) clockLabel.textContent = ui[2];
       };
 
-      const stopLiveClock = () => {
+      const stopClockTimer = () => {
           if (clockTimer) {
               clearInterval(clockTimer);
               clockTimer = null;
           }
-          if (liveClockEl) liveClockEl.style.display = 'none';
       };
 
-      if (statusPill && statusPill.dataset.isRunning === 'true' && statusPill.dataset.startedAt) {
-          startLiveClock(statusPill.dataset.startedAt);
+      const runClockFrom = (elapsedMs) => {
+          if (!clockTime) return;
+          const base = Date.now() - Math.max(0, elapsedMs);
+          const tick = () => {
+              clockTime.textContent = formatElapsed(Date.now() - base);
+          };
+          stopClockTimer();
+          tick();
+          clockTimer = setInterval(tick, 250);
+      };
+
+      if (clockBox && clockBox.dataset.status === 'running' && clockBox.dataset.elapsedMs !== '') {
+          runClockFrom(Number(clockBox.dataset.elapsedMs) || 0);
       }
 
       // =========================================================================
@@ -455,17 +459,20 @@
               }
 
               if (msg.tipo === 'competencia_iniciada') {
-                  if (statusDot) statusDot.className = 'status-dot is-live';
-                  if (statusText) statusText.textContent = 'En vivo';
-                  const startedAt = (msg.competencia && msg.competencia.started_at) || new Date().toISOString();
-                  startLiveClock(startedAt);
+                  // El aviso llega en el mismo instante en que se inicia: arrancar desde 0.
+                  setClockState('running');
+                  runClockFrom(0);
                   return;
               }
 
               if (msg.tipo === 'competencia_detenida') {
-                  if (statusDot) statusDot.className = 'status-dot is-finished';
-                  if (statusText) statusText.textContent = 'Resultados oficiales · Finalizada';
-                  stopLiveClock();
+                  stopClockTimer();
+                  setClockState('finished');
+                  const data = msg.data || {};
+                  const finalMs = parseIso(data.finished_at) - parseIso(data.started_at);
+                  if (clockTime && Number.isFinite(finalMs) && finalMs >= 0) {
+                      clockTime.textContent = formatElapsed(finalMs);
+                  }
                   scheduleRefresh();
               }
           };
