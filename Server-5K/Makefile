@@ -14,6 +14,8 @@ PROD    ?= 1
 CLEAR_FLAG := $(if $(filter 1 true yes,$(CLEAR)),--clear,)
 PROD_FLAG  := $(if $(filter 1 true yes,$(PROD)),--production,)
 REPLACE_FLAG := $(if $(filter 1 true yes,$(CLEAR)),--replace,)
+WIPE    ?= 0
+WIPE_FLAG := $(if $(filter 1 true yes,$(WIPE)),--wipe,)
 
 .DEFAULT_GOAL := help
 .PHONY: help env deploy up down restart status logs logs-all migrate admin createsuperuser shell import seed-unl5k seed-dev backup
@@ -29,6 +31,7 @@ help: ## Muestra esta ayuda con todos los comandos disponibles
 	@echo "  make env                                         # Crea .env desde .env.example"
 	@echo "  make deploy                                      # Construye, levanta, migra y crea admin"
 	@echo "  make import FILE=equipos_2026.xlsx COMP=\"UNL 5K 2026\""
+	@echo "  make import FILE=equipos_2026.xlsx COMP=\"UNL 5K 2026\" WIPE=1   # Borra todo antes de importar"
 	@echo "  make seed-unl5k                                  # Carga datos 2025 (modo producción)"
 	@echo "  make backup                                      # Respalda PostgreSQL en ./backups/"
 	@echo "═══════════════════════════════════════════════════════════════════════"
@@ -74,9 +77,9 @@ createsuperuser: ## Crea un superusuario adicional de forma interactiva
 shell: ## Abre la consola interactiva de Django (manage.py shell)
 	$(COMPOSE) exec $(WEB) python manage.py shell
 
-import: ## Importa un Excel/CSV desde el host (Uso: make import FILE=datos.xlsx COMP="UNL 5K 2026" [PROD=1] [CLEAR=1])
+import: ## Importa un Excel/CSV desde el host (Uso: make import FILE=datos.xlsx COMP="UNL 5K 2026" [PROD=1] [CLEAR=1] [WIPE=1])
 	@if [ -z "$(FILE)" ] || [ -z "$(COMP)" ]; then \
-		echo "Uso: make import FILE=archivo.xlsx COMP=\"Nombre Competencia\" [PROD=1] [CLEAR=1]"; \
+		echo "Uso: make import FILE=archivo.xlsx COMP=\"Nombre Competencia\" [PROD=1] [CLEAR=1] [WIPE=1]"; \
 		exit 1; \
 	fi
 	@if [ ! -f "$(FILE)" ]; then \
@@ -87,7 +90,7 @@ import: ## Importa un Excel/CSV desde el host (Uso: make import FILE=datos.xlsx 
 	$(COMPOSE) exec -T $(WEB) sh -c "rm -rf /tmp/import_out && mkdir -p /tmp/import_out"; \
 	$(COMPOSE) cp "$(FILE)" "$(WEB):/tmp/import_input.$$EXT"; \
 	$(COMPOSE) exec $(WEB) python manage.py importar_equipos "/tmp/import_input.$$EXT" \
-		--competencia "$(COMP)" $(PROD_FLAG) $(REPLACE_FLAG) --output-dir /tmp/import_out; \
+		--competencia "$(COMP)" $(PROD_FLAG) $(REPLACE_FLAG) $(WIPE_FLAG) --output-dir /tmp/import_out; \
 	$(COMPOSE) cp "$(WEB):/tmp/import_out/." ./; \
 	$(COMPOSE) exec -T $(WEB) sh -c "rm -rf /tmp/import_input.$$EXT /tmp/import_out"; \
 	chmod 600 credenciales_*.* 2>/dev/null || true; \

@@ -80,6 +80,17 @@ class ImportarEquiposAdminForm(forms.Form):
         label="Dejar esta competencia como la única activa",
         help_text="Marca esta competencia como activa y desactiva las competencias de años anteriores (conservando sus resultados históricos).",
     )
+    limpiar_todo = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Borrar TODA la base antes de importar",
+        help_text=(
+            "<strong style='color:#b91c1c;'>Elimina todas las competencias, equipos, jueces y tiempos registrados</strong>, "
+            "incluso de competencias anteriores. No borra a los administradores. "
+            "Si eliges una competencia existente, se vuelve a crear con el mismo nombre y fecha. "
+            "Si el archivo tiene errores, no se borra nada."
+        ),
+    )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -360,11 +371,26 @@ class CompetenciaAdmin(admin.ModelAdmin):
                 modo_prod = form.cleaned_data['modo_produccion'] == 'prod'
                 reemplazar = form.cleaned_data['reemplazar_equipos']
                 activar_exclusiva = form.cleaned_data['activar_exclusiva']
+                limpiar_todo = form.cleaned_data['limpiar_todo']
 
                 try:
                     with transaction.atomic():
                         competencia = form.cleaned_data['competencia']
-                        if competencia is None:
+                        if limpiar_todo:
+                            # Si eligió una competencia existente, se recrea con su nombre y fecha.
+                            if competencia is not None:
+                                nombre, fecha = competencia.name, competencia.datetime
+                            else:
+                                nombre = form.cleaned_data['nueva_competencia_nombre'].strip()
+                                fecha = form.cleaned_data['nueva_competencia_fecha']
+                            ImportacionService.limpiar_base()
+                            competencia = Competencia.objects.create(
+                                name=nombre,
+                                datetime=fecha,
+                                is_active=True,
+                                is_running=False,
+                            )
+                        elif competencia is None:
                             competencia = Competencia.objects.create(
                                 name=form.cleaned_data['nueva_competencia_nombre'].strip(),
                                 datetime=form.cleaned_data['nueva_competencia_fecha'],

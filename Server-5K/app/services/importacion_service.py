@@ -336,6 +336,22 @@ class ImportacionService:
 
         return filas_limpias, errores
 
+    @staticmethod
+    def limpiar_base() -> Dict[str, int]:
+        """
+        Borra TODAS las competencias, equipos, jueces y registros de tiempo.
+        No toca los usuarios administradores de Django. Debe llamarse dentro de una
+        transacción junto con la importación, para que un error no deje la base vacía.
+        """
+        from app.models import Competencia, Equipo, Juez, RegistroTiempo
+
+        return {
+            'registros de tiempo': RegistroTiempo.objects.all().delete()[0],
+            'equipos': Equipo.objects.all().delete()[0],
+            'jueces': Juez.objects.all().delete()[0],
+            'competencias': Competencia.objects.all().delete()[0],
+        }
+
     @classmethod
     def importar_en_competencia(
         cls,

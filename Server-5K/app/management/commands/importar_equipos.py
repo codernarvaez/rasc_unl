@@ -37,6 +37,14 @@ class Command(BaseCommand):
             help='Reemplaza equipos existentes de esa competencia (si no tiene tiempos registrados)',
         )
         parser.add_argument(
+            '--wipe',
+            action='store_true',
+            help=(
+                'Borra TODAS las competencias, equipos, jueces y registros de tiempo '
+                'antes de importar (no toca los usuarios administradores)'
+            ),
+        )
+        parser.add_argument(
             '--output-dir',
             type=str,
             default='.',
@@ -55,8 +63,15 @@ class Command(BaseCommand):
         is_prod = options['production']
         replace = options['replace']
         output_dir = options['output_dir']
+        wipe = options['wipe']
 
         with transaction.atomic():
+            if wipe:
+                # Dentro de la misma transacción: si la importación falla, no se pierde nada.
+                borrados = ImportacionService.limpiar_base()
+                resumen_borrado = ', '.join(f"{v} {k}" for k, v in borrados.items())
+                self.stdout.write(self.style.WARNING(f"Base limpiada: {resumen_borrado}"))
+
             competencia = Competencia.objects.filter(name__iexact=comp_name).first()
             created = False
             if competencia is None:

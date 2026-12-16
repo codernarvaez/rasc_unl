@@ -48,7 +48,8 @@
     </div>
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate
+          onsubmit="var c = this.querySelector('[name=limpiar_todo]'); return !(c && c.checked) || confirm('Se borrarán TODAS las competencias, equipos, jueces y tiempos registrados de la base. ¿Continuar?');">
         {% csrf_token %}
         <fieldset class="module aligned">
             <h2>1. Competencia destino</h2>
