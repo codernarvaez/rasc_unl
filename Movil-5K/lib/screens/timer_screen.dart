@@ -10,6 +10,7 @@ import '../models/competencia.dart';
 import '../widgets/time_mark_card.dart';
 import '../services/connectivity_service.dart';
 import '../services/websocket_service.dart';
+import '../utils/error_messages.dart';
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({super.key});
@@ -206,7 +207,7 @@ class _TimerScreenState extends State<TimerScreen> {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Error al reconectar: $e'),
+                        content: Text(mensajeErrorAmigable(e).replaceAll('\n\n', ' ')),
                         backgroundColor: Colors.red,
                       ),
                     );
@@ -754,8 +755,24 @@ class _TimerScreenState extends State<TimerScreen> {
     );
   }
 
-  /// Modal para cuando los datos fueron enviados desde OTRO dispositivo
-  void _mostrarModalYaEnviadoDesdeOtroDispositivo(BuildContext context) {
+  /// Modal para cuando el servidor ya tiene los registros del equipo.
+  ///
+  /// [envioPrevioPropio]: un envío anterior de este teléfono falló sin
+  /// confirmación (502/503/504 o timeout), así que lo más probable es que el
+  /// servidor haya guardado esos mismos registros.
+  void _mostrarModalDatosYaEnServidor(
+    BuildContext context, {
+    bool envioPrevioPropio = false,
+  }) {
+    final titulo = envioPrevioPropio ? 'Datos Recibidos' : 'Datos Sincronizados';
+    final mensaje = envioPrevioPropio
+        ? 'Tus registros ya llegaron al servidor.\n\n'
+            'El envío anterior no recibió confirmación por una falla de '
+            'conexión, pero el servidor sí los guardó. No necesitas '
+            'enviarlos de nuevo.'
+        : 'El servidor ya tiene los tiempos de este equipo.\n\n'
+            'Pudieron enviarse en un intento anterior o desde otro '
+            'dispositivo. Los datos están seguros en el servidor.';
     showDialog(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -779,11 +796,15 @@ class _TimerScreenState extends State<TimerScreen> {
                   color: Colors.white.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.devices, color: Colors.white, size: 40),
+                child: Icon(
+                  envioPrevioPropio ? Icons.cloud_done : Icons.devices,
+                  color: Colors.white,
+                  size: 40,
+                ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Datos Sincronizados',
+              Text(
+                titulo,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -792,7 +813,7 @@ class _TimerScreenState extends State<TimerScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Los tiempos de este equipo ya fueron registrados desde otro dispositivo.\n\nNo te preocupes, los datos están seguros en el servidor.',
+                mensaje,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -1057,7 +1078,10 @@ class _TimerScreenState extends State<TimerScreen> {
 
         if (esConflicto) {
           // Mostrar como advertencia, no como error
-          _mostrarModalYaEnviadoDesdeOtroDispositivo(navigator.context);
+          _mostrarModalDatosYaEnServidor(
+            navigator.context,
+            envioPrevioPropio: resultado['envioPrevioSinConfirmar'] == true,
+          );
           // Actualizar estado local
           timerProvider.marcarComoEnviado();
         } else {
@@ -1159,6 +1183,13 @@ class _TimerScreenState extends State<TimerScreen> {
   /// Convierte mensajes de error técnicos a mensajes amigables para el usuario
   String _convertirErrorAmigable(String error) {
     final errorLower = error.toLowerCase();
+
+    // Servidor caído o saturado (502, 503, 504)
+    if (esServidorNoDisponible(error)) {
+      return 'El servidor no está disponible en este momento.\n\n'
+          'Tus registros siguen guardados en este teléfono. '
+          'Espera unos minutos e intenta enviarlos nuevamente.';
+    }
     
     // Competencia no está en curso
     if (errorLower.contains('competencia') && errorLower.contains('no') && 

@@ -29,6 +29,12 @@ class _ResultadosEquipoScreenState extends State<ResultadosEquipoScreen> {
         final equipo = args['equipo'] as Equipo;
 
         await timerProvider.setEquipo(equipo);
+
+        // Los registros viven en la BD local: si la lista en memoria quedó
+        // vacía, recargarla para no mostrar la pantalla en blanco.
+        if (mounted && timerProvider.registros.isEmpty) {
+          await timerProvider.refrescarDatos();
+        }
       }
     });
   }

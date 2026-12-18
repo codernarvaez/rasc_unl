@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/database_service.dart';
 import '../config/theme.dart';
+import '../utils/error_messages.dart';
 
 class DatabaseViewerModal extends StatefulWidget {
   const DatabaseViewerModal({super.key});
@@ -40,7 +41,7 @@ class _DatabaseViewerModalState extends State<DatabaseViewerModal> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al cargar datos: $e'),
+            content: Text('No se pudieron cargar los datos. ${mensajeErrorAmigable(e).replaceAll('\n\n', ' ')}'),
             backgroundColor: AppTheme.errorColor,
           ),
         );
