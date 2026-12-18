@@ -572,7 +572,28 @@ class _LoginScreenState extends State<LoginScreen>
                                 ),
 
                                 // Espacio inferior flexible
-                                SizedBox(height: keyboardVisible ? 20 : 30),
+                                SizedBox(height: keyboardVisible ? 20 : 12),
+
+                                // Acceso discreto a créditos (se oculta con el teclado)
+                                if (!keyboardVisible)
+                                  TextButton.icon(
+                                    onPressed: () => Navigator.pushNamed(
+                                      context,
+                                      '/creditos',
+                                    ),
+                                    icon: Icon(
+                                      Icons.code,
+                                      size: 16,
+                                      color: Colors.grey.shade500,
+                                    ),
+                                    label: Text(
+                                      'Créditos · Equipo de desarrollo',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),

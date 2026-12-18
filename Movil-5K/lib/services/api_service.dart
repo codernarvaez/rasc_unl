@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import '../config/api_config.dart';
 import 'storage_service.dart';
+import '../utils/error_messages.dart';
 
 /// Excepción personalizada para errores de API
 class ApiException implements Exception {
@@ -14,7 +15,17 @@ class ApiException implements Exception {
   final int? statusCode;
   final dynamic data;
 
-  ApiException(this.message, {this.statusCode, this.data});
+  /// La petición se reintentó automáticamente (por 502/503/504 o timeout) antes
+  /// de esta respuesta: un intento anterior pudo llegar al servidor sin que la
+  /// app recibiera la confirmación.
+  final bool huboReintentos;
+
+  ApiException(
+    this.message, {
+    this.statusCode,
+    this.data,
+    this.huboReintentos = false,
+  });
 
   @override
   String toString() => 'ApiException: $message (Status: $statusCode)';
@@ -111,12 +122,16 @@ class ApiService {
           ? await _getAuthHeaders(extraHeaders: headers)
           : headers ?? ApiConfig.defaultHeaders;
 
-      final response = await _sendWithRetry(() => _client.post(
-        uri,
-        headers: requestHeaders,
-        body: body != null ? json.encode(body) : null,
-      ));
-      return _handleResponse(response);
+      var huboReintentos = false;
+      final response = await _sendWithRetry(
+        () => _client.post(
+          uri,
+          headers: requestHeaders,
+          body: body != null ? json.encode(body) : null,
+        ),
+        onRetry: () => huboReintentos = true,
+      );
+      return _handleResponse(response, huboReintentos: huboReintentos);
     } catch (e) {
       final error = _handleError(e);
       
@@ -209,13 +224,17 @@ class ApiService {
 
   // -------- Resiliencia y backoff --------
 
-  Future<http.Response> _sendWithRetry(Future<http.Response> Function() send) async {
+  Future<http.Response> _sendWithRetry(
+    Future<http.Response> Function() send, {
+    void Function()? onRetry,
+  }) async {
     const maxRetries = 2; // total 3 intentos
     int attempt = 0;
     while (true) {
       try {
         final resp = await send().timeout(ApiConfig.receiveTimeout);
         if (_isRetriableStatus(resp.statusCode) && attempt < maxRetries) {
+          onRetry?.call();
           await _delayBackoff(attempt);
           attempt++;
           continue;
@@ -223,6 +242,7 @@ class ApiService {
         return resp;
       } on TimeoutException {
         if (attempt >= maxRetries) rethrow;
+        onRetry?.call();
         await _delayBackoff(attempt);
         attempt++;
       } on SocketException {
@@ -242,15 +262,33 @@ class ApiService {
   }
 
   /// Maneja la respuesta HTTP
-  Map<String, dynamic> _handleResponse(http.Response response) {
+  Map<String, dynamic> _handleResponse(
+    http.Response response, {
+    bool huboReintentos = false,
+  }) {
     final statusCode = response.statusCode;
+
+    // 502/503/504: el proxy (Nginx) no obtuvo respuesta del servidor. El cuerpo
+    // es una página HTML, no JSON, así que se responde con un mensaje claro.
+    if (statusCode == 502 || statusCode == 503 || statusCode == 504) {
+      throw ApiException(
+        mensajeServidorNoDisponible,
+        statusCode: statusCode,
+        data: response.body,
+        huboReintentos: huboReintentos,
+      );
+    }
 
     // Manejar respuestas vacías
     if (response.body.isEmpty) {
       if (statusCode >= 200 && statusCode < 300) {
         return {};
       }
-      throw ApiException('Error del servidor', statusCode: statusCode);
+      throw ApiException(
+        'Error del servidor',
+        statusCode: statusCode,
+        huboReintentos: huboReintentos,
+      );
     }
 
     try {
@@ -272,13 +310,17 @@ class ApiService {
         errorMessage.toString(),
         statusCode: statusCode,
         data: data,
+        huboReintentos: huboReintentos,
       );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error al procesar respuesta',
+        statusCode >= 500
+            ? 'El servidor tuvo un problema al procesar la solicitud. Intenta nuevamente.'
+            : 'Error al procesar respuesta',
         statusCode: statusCode,
         data: response.body,
+        huboReintentos: huboReintentos,
       );
     }
   }

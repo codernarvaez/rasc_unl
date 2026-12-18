@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/juez.dart';
 import '../models/competencia.dart';
 import '../repositories/app_repository.dart';
+import '../utils/error_messages.dart';
 
 /// Provider que maneja el estado de autenticación del juez
 class AuthProvider extends ChangeNotifier {
@@ -143,6 +144,10 @@ class AuthProvider extends ChangeNotifier {
   /// Obtiene un mensaje de error amigable
   String _getErrorMessage(dynamic error) {
     final errorStr = error.toString().toLowerCase();
+
+    if (esServidorNoDisponible(error)) {
+      return 'El servidor no está disponible en este momento. Espera unos minutos e intenta nuevamente';
+    }
 
     if (errorStr.contains('socketexception') ||
         errorStr.contains('networkexception') ||

@@ -11,6 +11,7 @@ import 'screens/login_screen.dart';
 import 'screens/timer_screen.dart';
 import 'screens/equipos_asignados_screen.dart';
 import 'screens/resultados_equipo_screen.dart';
+import 'screens/creditos_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,6 +63,7 @@ class MyApp extends StatelessWidget {
           '/equipos': (context) => const EquiposAsignadosScreen(),
           '/timer': (context) => const TimerScreen(),
           '/resultados': (context) => const ResultadosEquipoScreen(),
+          '/creditos': (context) => const CreditosScreen(),
         },
       ),
     );

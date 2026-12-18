@@ -5,7 +5,9 @@ import '../models/registro_tiempo.dart';
 import '../models/equipo.dart';
 import '../models/competencia.dart';
 import '../repositories/app_repository.dart';
+import '../services/api_service.dart';
 import '../services/websocket_service.dart';
+import '../utils/error_messages.dart';
 
 /// Provider que maneja el cronómetro y los registros de tiempo
 class TimerProvider extends ChangeNotifier {
@@ -15,6 +17,10 @@ class TimerProvider extends ChangeNotifier {
   Timer? _checkTimer;
   Timer? _autoSyncTimer;
   final List<RegistroTiempo> _registros = [];
+
+  /// Equipos cuyo envío falló sin confirmación (502/503/504 o timeout): el
+  /// servidor pudo guardar los registros aunque la app no recibió la respuesta.
+  final Set<int> _equiposConEnvioSinConfirmar = {};
   bool _marcandoTiempo = false; // Lock para evitar doble-click
   Equipo? _equipoActual;
   Competencia? _competenciaActual;
@@ -363,7 +369,12 @@ class TimerProvider extends ChangeNotifier {
           final competencia = message.data['competencia'] as Map<String, dynamic>?;
           if (competencia != null) {
             final enCurso = competencia['en_curso'] as bool?;
-            if (enCurso == true && !_stopwatch.isRunning) {
+            // Al reconectar, el servidor reenvía este mensaje con la carrera en
+            // curso. Un equipo cuyos datos ya se enviaron no debe reiniciarse.
+            if (enCurso == true &&
+                !_stopwatch.isRunning &&
+                !_isCompleted &&
+                !_datosEnviados) {
               debugPrint('🏁 Competencia ya estaba en curso - Iniciando cronómetro');
               _handleCarreraIniciada(competencia);
             }
@@ -401,11 +412,14 @@ class TimerProvider extends ChangeNotifier {
       }
     }
 
-    // RESETEAR estado completado para permitir reiniciar
-    if (_isCompleted) {
+    // RESETEAR estado completado para permitir reiniciar, salvo que los datos
+    // del equipo ya se hayan enviado: ese equipo terminó y sus registros deben
+    // seguir visibles en la pantalla de resultados.
+    // Los registros en memoria no se vacían aquí: reflejan la BD local, y
+    // vaciarlos solo en memoria dejaba la pantalla de resultados en blanco.
+    if (_isCompleted && !_datosEnviados) {
       debugPrint('🔄 Reseteando estado completado para permitir inicio');
       _isCompleted = false;
-      _registros.clear();
     }
 
     // Actualizar estado de competencia SIEMPRE (antes de verificar cronómetro)
@@ -1038,6 +1052,7 @@ class TimerProvider extends ChangeNotifier {
     
     debugPrint('✅ Validaciones pasadas: ${registrosDB.length} registros válidos');
 
+    final equipoIdEnvio = _equipoActual!.id;
     _isSyncing = true;
     notifyListeners();
 
@@ -1055,6 +1070,7 @@ class TimerProvider extends ChangeNotifier {
       // Si fue exitoso, marcar como completado
       if (resultado['success'] == true) {
         debugPrint('✅ Registros enviados exitosamente');
+        _equiposConEnvioSinConfirmar.remove(equipoIdEnvio);
         
         // Los registros ya fueron marcados como sincronizados en el SyncService
         _datosEnviados = true;
@@ -1089,8 +1105,29 @@ class TimerProvider extends ChangeNotifier {
       _isSyncing = false;
       notifyListeners();
 
-      return {'success': false, 'message': 'Error: ${e.toString()}'};
+      // ¿Un intento anterior de este teléfono pudo llegar al servidor?
+      final envioPrevioSinConfirmar =
+          _equiposConEnvioSinConfirmar.contains(equipoIdEnvio) ||
+          (e is ApiException && e.huboReintentos);
+      if (_envioQuedoSinConfirmar(e)) {
+        _equiposConEnvioSinConfirmar.add(equipoIdEnvio);
+      }
+
+      return {
+        'success': false,
+        'message': 'Error: ${e.toString()}',
+        'envioPrevioSinConfirmar': envioPrevioSinConfirmar,
+      };
     }
+  }
+
+  /// El envío falló sin saber si el servidor guardó los datos: el servidor o el
+  /// proxy no respondieron a tiempo (502, 503, 504 o tiempo de espera agotado).
+  bool _envioQuedoSinConfirmar(Object error) {
+    final texto = error.toString().toLowerCase();
+    return esServidorNoDisponible(error) ||
+        texto.contains('timeout') ||
+        texto.contains('tiempo de espera');
   }
 
   /// Sincroniza los registros pendientes con el servidor (solo marca como sincronizados en BD local)

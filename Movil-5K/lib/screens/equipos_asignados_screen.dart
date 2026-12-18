@@ -7,6 +7,7 @@ import '../config/theme.dart';
 import '../models/equipo.dart';
 import '../models/competencia.dart';
 import '../widgets/countdown_banner.dart';
+import '../utils/error_messages.dart';
 
 class EquiposAsignadosScreen extends StatefulWidget {
   const EquiposAsignadosScreen({super.key});
@@ -248,7 +249,7 @@ class _EquiposAsignadosScreenState extends State<EquiposAsignadosScreen>
               children: [
                 const Icon(Icons.error_outline, color: Colors.white),
                 const SizedBox(width: 12),
-                Expanded(child: Text('Error al cargar equipos: $e')),
+                Expanded(child: Text('No se pudieron cargar los equipos. ${mensajeErrorAmigable(e).replaceAll('\n\n', ' ')}')),
               ],
             ),
             backgroundColor: AppTheme.errorColor,
@@ -379,7 +380,7 @@ class _EquiposAsignadosScreenState extends State<EquiposAsignadosScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al cargar equipo: $e'),
+            content: Text('No se pudo abrir el equipo. ${mensajeErrorAmigable(e).replaceAll('\n\n', ' ')}'),
             backgroundColor: AppTheme.errorColor,
           ),
         );
@@ -476,6 +477,16 @@ class _EquiposAsignadosScreenState extends State<EquiposAsignadosScreen>
                         Row(
                           children: [
                             const Spacer(),
+                            IconButton(
+                              tooltip: 'Créditos',
+                              icon: const Icon(
+                                Icons.info_outline,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/creditos'),
+                            ),
                             IconButton(
                               icon: const Icon(
                                 Icons.logout,
