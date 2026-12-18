@@ -1,5 +1,5 @@
 from django.urls import path
-from app.views import competencia_list_view, competencia_detail_view, competencia_results_partial_view, equipo_detail_view
+from app.views import competencia_list_view, competencia_detail_view, competencia_results_partial_view, equipo_detail_view, creditos_view
 
 app_name = 'ui'  
 
@@ -8,4 +8,5 @@ urlpatterns = [
     path('<int:pk>/', competencia_detail_view, name='competencia_detail'),
     path('<int:pk>/partial/', competencia_results_partial_view, name='competencia_results_partial'),
     path('equipo/<int:pk>/', equipo_detail_view, name='equipo_detail'),
+    path('creditos/', creditos_view, name='creditos'),
 ]

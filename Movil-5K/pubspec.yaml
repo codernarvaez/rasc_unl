@@ -71,6 +71,12 @@ dependencies:
     # JSON
     json_annotation: ^4.9.0
 
+    # Abrir enlaces externos (créditos: GitHub, LinkedIn, correo)
+    url_launcher: ^6.3.2
+    # Fijado: desde 6.3.26 exige androidx.core 1.17 / browser 1.9, que requieren
+    # Android Gradle Plugin >= 8.9.1 (el proyecto usa 8.7.3).
+    url_launcher_android: ">=6.3.23 <6.3.26"
+
 dev_dependencies:
     flutter_test:
         sdk: flutter
@@ -108,6 +114,8 @@ flutter:
         - assets/data/mock_data.json
         - assets/img/
         - assets/img/logoUNL.png
+        # Fotos opcionales del equipo de desarrollo (pantalla de créditos)
+        - assets/img/equipo/
 
     # An image asset can refer to one or more resolution-specific "variants", see
     # https://flutter.dev/to/resolution-aware-images

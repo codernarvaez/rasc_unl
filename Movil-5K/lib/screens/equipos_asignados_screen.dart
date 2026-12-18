@@ -478,6 +478,16 @@ class _EquiposAsignadosScreenState extends State<EquiposAsignadosScreen>
                           children: [
                             const Spacer(),
                             IconButton(
+                              tooltip: 'Créditos',
+                              icon: const Icon(
+                                Icons.info_outline,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/creditos'),
+                            ),
+                            IconButton(
                               icon: const Icon(
                                 Icons.logout,
                                 color: Colors.white,
